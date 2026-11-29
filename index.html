@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.53</title>
+<title>卫戍协议 DPS 计算器 v1.55</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -44,8 +44,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.53</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.53</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.55</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.55</span></h1>
   <div class="sub">16 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
 </header>
 
@@ -407,7 +407,8 @@ const OPS = [
     defaultOn: ['us'],
     extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
-      const atk = (VER['塔露拉'] ? VER['塔露拉'][s._ver ? 'elite' : 'init'].atk : 914) * (1 + d.atkBonus + 1.20); // 技能 +120% 攻
+      const atkP = (VER['塔露拉'] ? VER['塔露拉'][s._ver ? 'elite' : 'init'].atk : 914) * (1 + d.atkBonus);  // 常态面板
+      const atk = atkP * (1 + 1.20);   // 技能 +120%（只在技能期生效） // 技能 +120% 攻
       // 怒火：停手后每 0.5s +1 层（上限 6），法术/元素伤害 ×(1 + 15%×层数/6)
       // S3 全程停手，3s 后稳定 6 层；按 36s 时间加权取平均倍率（≈1.143）
       let rage = 0;
@@ -437,7 +438,7 @@ const OPS = [
         coverage = Math.min(1, 8 / burstInterval);
       }
       // 非技能期间不计伤害
-      return { normalDPS: 0, skillDPS: total / 36 + tickDPS, initSP: 38, costSP: 45, dur: 36, atk };
+      return { normalDPS: 0, skillDPS: total / 36 + tickDPS, initSP: 38, costSP: 45, dur: 36, atk: atkP };
     },
     formula: ['面板 = 914 × (1 + 攻击类盟约% + 技能120%)',
       '技能 36s：停手引导，每 2.67s 一波簇火；前 18s 普通、后 18s 过载（间隔缩短至 2s）',
@@ -602,11 +603,12 @@ const OPS = [
       const sAtk = atk * (1 + SV(1.60, 1.90));
       const si = interval20(1.0, d.aspd, 3);              // 攻击间隔 −0.6
       const hits = Math.floor(20 / si);
+      // 攻击回复：技力按攻击次数累积（regen = 每秒攻击次数）
       return { normalDPS, skillDPS: (applyDef(sAtk * d.dmgMult) + arcExtra(1, sAtk)) * hits / 20,
-        initSP: SV(5, 10), costSP: SV(20, 17), dur: 20, atk };
+        initSP: SV(5, 10), costSP: SV(20, 17), dur: 20, atk, regen: 1 / ni };
     },
     formula: ['面板 = 760（初始）/ 903（精锐）× (1 + 天赋 60%/120% + 攻击类盟约%)',
-      'S1「大丑的愤怒」：攻击间隔 −0.6（1.6→1.0s）、攻击力 +160%（4级）/+190%（7级），持续 20 秒',
+      'S1「大丑的愤怒」（攻击回复，20 点技力 ≈ 20 次攻击）：攻击间隔 −0.6（1.6→1.0s）、攻击力 +160%（4级）/+190%（7级），持续 20 秒',
       '协防干员：普通 120% 伤害，精锐 140%（上方勾选框控制）',
       '装备栏：普通 4 个、精锐 6 个'] },
 
