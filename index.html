@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.55</title>
+<title>卫戍协议 DPS 计算器 v1.56</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -44,8 +44,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.55</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.55</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.56</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.56</span></h1>
   <div class="sub">16 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
 </header>
 
@@ -81,10 +81,12 @@ function applyRes(dmg) {
   let res = Math.max(Number(byId('enemy-res').value) || 0, 0);
   if (byId('p3').checked) res *= 0.7;
   if (byId('a3').checked) res -= 30 + 0.05 * _arcL;   // 3奥术：每次受伤 −1，至多 −(30+0.05×层数)
+  res -= _resCut;                        // 灼燃爆条等临时减抗
   res = Math.min(Math.max(res, 0), 100);
   return Math.max(dmg * (1 - res / 100), dmg * 0.05);
 }
 /* ===== 奥术统一：每段独立附加 ===== */
+let _resCut = 0;   // 临时减抗（灼燃爆条 -20 等）
 let _boneM = 0;   // 骨刺刀：每段伤害额外附加 攻击力 x _boneM
 let _dmgM = 1;                                   // 当前页的「增伤乘区」（狙击镜/维多利亚/谢拉格…）
 let _arcR = 0;                                   // 每段奥术附伤倍率，update() 时按本页勾选刷新
@@ -285,6 +287,7 @@ const OPS = [
     extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const on = !!s._x.burst;
+      _resCut = on ? 20 : 0;   // 灼燃爆条：10 秒内敌方法抗 -20
       const atk = (VER['烛煌'] ? VER['烛煌'][s._ver ? 'elite' : 'init'].atk : 779) * (1 + d.atkBonus + (on ? 0.10 : 0)); // 熔点引爆：10s 内攻击 +10%
       const ni = interval20(1.6, d.aspd, 3);
       const burstDPS = on ? (atk * 4.20 + 7000) / 10 : 0; // 每 10s 爆发：420%攻 + 7000 元素（真实伤害）
@@ -299,6 +302,7 @@ const OPS = [
     },
     formula: ['面板 = 779 × (1 + 攻击类盟约% + 熔点引爆10%)；技能3 +85% 攻',
       '技能3：+85% 攻、间隔 -1.3（1.6→0.3s）、21 发；爆条时 +10% 攻、伤害 ×1.1、额外 70% 元素（真实伤害）、每 10s 一次 420%攻+7000 元素',
+      '灼燃爆条：10 秒内敌方法抗 -20（直接加算）、立即 7000 元素伤害；爆条期间烛煌法伤部分吃这 -20',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；主攻 1 段，爆条时元素 70% 再 1 段（共 2 段）',
       '天生迅捷干员：技能结束概率回技力默认生效（页面不显示迅捷勾选框）'] },
   { id: 'qb', name: '仇白', color: '#9be15d',
@@ -878,7 +882,8 @@ function calc(op) {
   window._ver = s._ver ? 1 : 0;
   setArcR(st);                                  // 奥术附伤倍率按本页勾选刷新
   _dmgM = d.dmgMult;
-  _boneM = derive.eqBone ? derive.eqBone.times * derive.eqBone.mult : 0;                            // 增伤乘区（附加伤害也吃）
+  _boneM = derive.eqBone ? derive.eqBone.times * derive.eqBone.mult : 0;
+  _resCut = 0;   // 每次计算前重置临时减抗                            // 增伤乘区（附加伤害也吃）
   const r = op.compute(s, d);
   const dot = iberiaDot(op, d, r);
   if (dot > 0) {
