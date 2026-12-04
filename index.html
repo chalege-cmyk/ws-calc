@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.72</title>
+<title>卫戍协议 DPS 计算器 v1.75</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -13,7 +13,7 @@ small, .sub { color: #98a8bd; }
 .tabs { display: flex; gap: 7px; margin-top: 14px; flex-wrap: wrap; }
 .tab-btn { background: #19212d; color: #98a8bd; border: 1px solid #2b3748; border-radius: 10px; padding: 7px 16px; font: inherit; cursor: pointer; }
 .tab-btn.active { background: #77dcc6; color: #10151d; font-weight: bold; }
-.sk-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid #2b3748; }
+.sk-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid #2b3748; }
 .sk-btn { background: #19212d; color: #98a8bd; border: 1px solid #2b3748; border-radius: 10px; padding: 6px 14px; font: inherit; cursor: pointer; }
 .sk-btn.active { background: #ffd166; color: #10151d; font-weight: bold; }
 .pane { display: none; }
@@ -47,8 +47,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.72</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.72</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.75</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.75</span></h1>
   <div class="sub">16 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
 </header>
 
@@ -473,12 +473,13 @@ const OPS = [
   { id: 'll', name: '荒芜拉普兰德', color: '#c77dff',
     use: ['sira', 'precise', 'ling', 'she', 'yan', 'arc'],
     defaultOn: ['sira'],
-    extras: [{ id: 'lls3', label: '技能3 · 终幕·浩劫（默认技能2 · 逐猎狂飙）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    skills: [{ id: 2, label: 'S2 逐猎狂飙' }, { id: 3, label: 'S3 终幕·浩劫' }], skillDef: 2,
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['荒芜拉普兰德'] ? VER['荒芜拉普兰德'][s._ver ? 'elite' : 'init'].atk : 392) * (1 + d.atkBonus);
       const ni = interval20(1.3, d.aspd, 3);                     // 驭械术师攻击间隔 1.3s
       const cap = 1.21;                                          // 特性 110% × 头狼 +10% = 121%
-      const s3 = !!s._x.lls3;
+      const s3 = s._sk === 3;
       // 平A：1 个浮游单元，每次攻击最高 110%（头狼后 121%）
       const normalDPS = (applyRes(atk * 1.10 * d.dmgMult) + arcExtra(1, atk)) / ni;
       // 技能：单元数 +2（S3，总3）/ +3（S2，总4），每个单元每次攻击吃满伤害上限
@@ -672,6 +673,7 @@ const OPS = [
     extras: [{ id: 'mfblk', label: '特质：目标被卡尔顿阻挡（攻击力 ×1.15，仅精锐）' }, { id: 'mfres', label: '天赋：卡尔顿满 15 层（无视 12 法抗）' },
       { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     defaultX: ['mfblk', 'mfres'],
+    modes: [{ key: 'crash', label: '卡尔顿撞击', opts: [{ id: 1, label: '一直触发' }, { id: 2, label: '半数触发' }], def: 2 }],
     compute(s, d) {
       const b0 = VER['莫菲丝'] ? VER['莫菲丝'][s._ver ? 'elite' : 'init'].atk : 747;
       const trait = (s._ver && s._x.mfblk) ? 1.15 : 1;   // 特质「攻击力提升至115%」：精锐（模组）才有，独立乘区
@@ -680,7 +682,9 @@ const OPS = [
       const atkS = b0 * trait * (1 + d.atkBonus + SV(1.15, 1.30));   // 技能：攻击力 +115%/+130%（与盟约同括号）
       const ni = interval20(1.6, d.aspd, 3);
       // 天赋「碰碰撞圆舞曲」：卡尔顿每 2 秒被击倒一次（用户设定），目标每 0.1 秒受莫菲丝攻击力 10% 法伤，持续 0.5 秒 ⇒ 5 跳；不可叠加，2 秒一次不重叠
-      const crash = (a) => (5 * applyRes(a * 0.10 * d.dmgMult) + arcExtra(5, a)) / 2;   // 每跳都触发附伤（奥术/骨刺刀）
+      // 撞击覆盖率：一直触发 = 全程每 0.1 秒一跳（10 跳/秒）；半数触发 = 一半时间有（5 跳/秒）
+      const up = (s._m && s._m.crash === 1) ? 1 : 0.5;
+      const crash = (a) => 10 * up * (applyRes(a * 0.10 * d.dmgMult) + arcExtra(1, a));   // 每跳都触发附伤（奥术/骨刺刀）
       const normalDPS = (applyRes(atkP * d.dmgMult) + arcExtra(1, atkP)) / ni + crash(atkP);
       // S「美梦无尽时」（自然回复/手动）：32 秒，攻击 2 个目标各 200% 法伤（对 Boss 只算 1 个目标）
       const dur = SV(31, 32);
@@ -691,9 +695,9 @@ const OPS = [
     },
     formula: ['面板 = 624（初始）/ 747（精锐）× 特质 1.15（仅精锐，独立乘区，目标被卡尔顿阻挡时）× (1 + 攻击类盟约%)',
       'S「美梦无尽时」（自然回复，手动）：攻击力 +115%（4级）/+130%（7级），同时攻击 2 个目标各 190%/200% 法伤（对 Boss 按 1 个目标），持续 31/32 秒，技力 30/37',
-      '攻击间隔 1.6 秒；卡尔顿撞击：假设每 2 秒被击倒一次，每次 5 跳 × 攻击力 10% 法伤（吃增伤区，按当时攻击力，技能期用技能攻击力；每跳都触发奥术/骨刺刀附伤）',
+      '攻击间隔 1.6 秒；卡尔顿撞击：每 0.1 秒一跳攻击力 10% 法伤（不可叠加），页面底部可选「一直触发」（10 跳/秒）或「半数触发」（5 跳/秒）；吃增伤区，技能期用技能攻击力，每跳都触发奥术/骨刺刀附伤',
       '天赋「碰碰撞圆舞曲」：卡尔顿打出伤害使莫菲丝无视 0.8 法抗，最多 15 层（= 12 法抗）；105% 周围溅射不计入单体',
-      '奥术：每段独立附加；每次攻击 1 段，卡尔顿撞击每 2 秒 5 段'] },
+      '奥术：每段独立附加；每次攻击 1 段，卡尔顿撞击每跳 1 段'] },
 
   { id: 'sa', name: '丰川祥子', color: '#8e7cc3', use: ['fang', ...GEN, 'arc'],
     defaultOn: ['fang'],
@@ -729,7 +733,7 @@ const OPS = [
   { id: 'lm', name: '蕾缪安', color: '#f4a261', use: ['precise', 'swift', 'assault', 'yan', 'ling', 'vic', 'she', 'arc'],
     defaultOn: ['precise', 'swift'],
     swift: true,                       // 本人是迅捷干员
-    skills: [{ id: 1, label: 'S1 重逢问候' }, { id: 2, label: 'S2 归乡邀约' }, { id: 3, label: 'S3 礼炮·强制追思' }], skillDef: 2,
+    skills: [{ id: 1, label: 'S1 重逢问候' }, { id: 3, label: 'S3 礼炮·强制追思' }], skillDef: 3,
     extras: [{ id: 'lmwant', label: '天赋：Boss 已被通缉（拉特兰干员伤害 ×1.15）' },
       { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     defaultX: ['lmwant'],
@@ -750,23 +754,15 @@ const OPS = [
         const per = applyDef(atk * SV(1.65, 1.80) * dm) + arcExtra(1, atk);
         return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: SV(11, 10), dur: 5 * ni, atk, regen: (1 + modSP) / ni, auto: true, ni, dphN, dphS: per };
       }
-      if (s._sk === 3) {
-        // S3（自然回复/手动）：停止攻击，每 0.5 秒锁定 1 次（5 发），结束时轰炸；单 Boss 按 5 次都锁 Boss、吃中心 360%/390%
-        const per = applyDef(atk * SV(3.60, 3.90) * dm) + arcExtra(1, atk);
-        return { normalDPS, skillDPS: 5 * per / 2.5, initSP: SV(26, 29), costSP: SV(45, 42), dur: 2.5, atk, regen: 1 + modSP / ni, ni, dphN, dphS: per };
-      }
-      // S2（自然回复/手动）：攻速 +50/+65、攻击力 +40%/+50%；Boss 被通缉 ⇒ 6 发全部瞄满 2.5/3 秒，攻击力提升至 355%/390%
-      const sAtk = b0 * (1 + d.atkBonus + trait + SV(0.40, 0.50));
-      const per = applyDef(sAtk * SV(3.55, 3.90) * dm) + arcExtra(1, sAtk);
-      const dur = 6 * SV(2.5, 3.0);
-      return { normalDPS, skillDPS: 6 * per / dur, initSP: SV(8, 12), costSP: SV(37, 34), dur, atk, regen: 1 + modSP / ni, ni, dphN, dphS: per };
+      // S3（自然回复/手动）：停止攻击，每 0.5 秒锁定 1 次（5 发），结束时轰炸；单 Boss 按 5 次都锁 Boss、吃中心 360%/390%
+      const per = applyDef(atk * SV(3.60, 3.90) * dm) + arcExtra(1, atk);
+      return { normalDPS, skillDPS: 5 * per / 2.5, initSP: SV(26, 29), costSP: SV(45, 42), dur: 2.5, atk, regen: 1 + modSP / ni, ni, dphN, dphS: per };
     },
     formula: ['面板 = 1082（初始）/ 1373（精锐，Y 模组 3 级）× (1 + 攻击类盟约% + 作战特质：精准+迅捷每 5 层 +1%/+2%)，攻击间隔 2.7 秒',
       '天赋：Boss（领袖）在拉特兰干员范围内 8 秒后被通缉，受蕾缪安伤害 ×1.15（独立乘区，默认开）；Y 模组：精锐时每次攻击额外 +1 技力',
       'S1「重逢问候」（攻击回复，自动）：5 发，每发攻击力提升至 165%（4级）/180%（7级）；技力 0/11、0/10',
-      'S2「归乡邀约」（自然回复，手动）：攻击力 +40%/+50%，对通缉目标每发瞄准 2.5/3 秒，攻击力提升至 355%/390%；6 发；技力 8/37、12/34',
       'S3「礼炮·强制追思」（自然回复，手动）：每 0.5 秒锁定 1 次共 5 次，结束时轰炸中心 360%/390%；技力 26/45、29/42',
-      '估计：S2 技能时长按 6 发 × 瞄满时间（15/18 秒）；S3 单 Boss 按 5 次锁定都落在 Boss 身上、都吃中心伤害；作战特质按生效计',
+      '估计：S3 单 Boss 按 5 次锁定都落在 Boss 身上、都吃中心伤害；作战特质按生效计',
       '奥术：每段独立附加；每发 1 段'] },
 
 ];
@@ -825,7 +821,8 @@ OPS.forEach(o => opMap[o.id] = o);
 
 function render() {
   OPS.forEach((op, i) => {
-    const st = state[op.id] = { x: {}, on: {}, swift: !!op.swift, L: {}, sk: op.skillDef || 0 };   // 天生迅捷干员（如烛煌）默认开启
+    const st = state[op.id] = { x: {}, on: {}, swift: !!op.swift, L: {}, sk: op.skillDef || 0, m: {} };
+    (op.modes || []).forEach(g => st.m[g.key] = g.def);   // 天生迅捷干员（如烛煌）默认开启
     KEYS.forEach(k => { st.on[k] = (op.defaultOn || []).includes(k); st.L[k] = 0; });
     (op.extras || []).forEach(e => st.x[e.id] = (op.defaultX || []).includes(e.id));
 
@@ -850,6 +847,7 @@ function render() {
     <div class="layout"><aside class="panel" style="max-height:860px;overflow-y:auto">
       <h2>${op.name} · 全部盟约</h2>
       <div class="sub" style="margin:-4px 0 10px">勾选即生效（转职后其他盟约同样作用于该干员）；层数是否全页同步见顶部「层数一致化」</div>
+      ${op.skills ? `<div class="sk-bar"><span class="sub">技能：</span>${op.skills.map(k => `<button class="sk-btn${k.id === st.sk ? ' active' : ''}" id="${op.id}-sk-${k.id}">${k.label}</button>`).join('')}</div>` : ''}${(op.modes || []).map(g => `<div class="sk-bar"><span class="sub">${g.label}：</span>${g.opts.map(o => `<button class="sk-btn${o.id === st.m[g.key] ? ' active' : ''}" id="${op.id}-m-${g.key}-${o.id}">${o.label}</button>`).join('')}</div>`).join('')}
       ${orderedKeys(op).map(k => `<div class="ctl">
         <div class="row"><label class="toggle"><input type="checkbox" id="${op.id}-c-${k}" ${st.on[k] ? 'checked' : ''}> ${COV[k].label}</label><input type="number" id="${op.id}-n-${k}" value="${st.L[k]}" min="0" max="999"></div>
         <input type="range" id="${op.id}-r-${k}" value="${st.L[k]}" min="0" max="999"></div>`).join('')}
@@ -870,8 +868,7 @@ function render() {
       <p id="${op.id}-delta" style="margin:0 0 8px;font-size:13px;font-weight:600;min-height:18px"></p>
       <canvas id="${op.id}-ch"></canvas>
       <p id="${op.id}-info" style="margin-top:10px;font-weight:bold;color:${op.color}"></p>
-      <div id="${op.id}-formula" style="margin-top:6px;color:#98a8bd;font-size:13px"></div>
-      ${op.skills ? `<div class="sk-bar"><span class="sub">技能：</span>${op.skills.map(k => `<button class="sk-btn${k.id === st.sk ? ' active' : ''}" id="${op.id}-sk-${k.id}">${k.label}</button>`).join('')}</div>` : ''}</main></div>`;
+      <div id="${op.id}-formula" style="margin-top:6px;color:#98a8bd;font-size:13px"></div></main></div>`;
     panes.append(pane);
 
     KEYS.forEach(k => {
@@ -885,6 +882,10 @@ function render() {
       const before = calc(op).cyc; st.sk = k.id;
       op.skills.forEach(o => { const e = byId(`${op.id}-sk-${o.id}`); if (e && e.classList) e.classList.toggle('active', o.id === k.id); });
       update(op); renderCompare(); showDelta(op, before); }; });
+    (op.modes || []).forEach(g => g.opts.forEach(o => { const b = byId(`${op.id}-m-${g.key}-${o.id}`); if (b) b.onclick = () => {
+      const before = calc(op).cyc; st.m[g.key] = o.id;
+      g.opts.forEach(q => { const e = byId(`${op.id}-m-${g.key}-${q.id}`); if (e && e.classList) e.classList.toggle('active', q.id === o.id); });
+      update(op); renderCompare(); showDelta(op, before); }; }));
     const verBox = byId(`${op.id}-ver`);
     if (verBox) verBox.onchange = () => { const before = calc(op).cyc; st.ver = verBox.checked; update(op); showDelta(op, before); };
     ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'].forEach((k, i) => {
@@ -1038,7 +1039,7 @@ function iberiaDot(op, d, r) {
 function calc(op) {
   const st = state[op.id];
   const d = derive(op);
-  const s = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk });
+  const s = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk, _m: st.m });
   window._ver = s._ver ? 1 : 0;
   setArcR(st);                                  // 奥术附伤倍率按本页勾选刷新
   _dmgM = d.dmgMult;
@@ -1106,7 +1107,7 @@ function update(op) {
   const pk = op.use[0], save = st.L[pk];
   st.L[pk] = 999;
   setArcR(st);
-  const d9 = derive(op), s9 = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk }), r9 = op.compute(s9, d9);
+  const d9 = derive(op), s9 = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk, _m: st.m }), r9 = op.compute(s9, d9);
   st.L[pk] = save;
   const c9 = cycleOf(op, r9).cyc;
   byId(op.id + '-info').textContent = '当前 ' + pk + ' 层：周期 DPS ≈ ' + Math.round(cyc).toLocaleString() +
@@ -1130,7 +1131,7 @@ function drawChart(op) {
   const pk = op.use[0], save = st.L[pk], pts = [];
   for (let i = 0; i <= 999; i += 10) {
     st.L[pk] = i;
-    const d = derive(op), s = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk });
+    const d = derive(op), s = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk, _m: st.m });
     setArcR(st);
     const r = op.compute(s, d);
     pts.push({ x: i, y: cycle120(r.normalDPS, r.skillDPS, r.initSP, r.costSP, r.dur, r.regen || 1) });
