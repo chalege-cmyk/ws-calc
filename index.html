@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.76</title>
+<title>卫戍协议 DPS 计算器 v1.79</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -47,8 +47,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.76</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.76</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.79</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.79</span></h1>
   <div class="sub">16 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
 </header>
 
@@ -107,11 +107,12 @@ function interval20(baseSec, aspd, minF) {
   return Math.max(minF || 3, Math.round(baseSec * 20 / s)) / 20;
 }
 const MIN_CYCLE = 2.2;      // 手动技能释放间隔下限：再快的迅捷也只能 2.2 秒一次
-function cycle120(nDPS, sDPS, initSP, costSP, dur, regen, refund, extra, overlap) {
+function cycle120(nDPS, sDPS, initSP, costSP, dur, regen, refund, extra, overlap, minCyc) {
   const r = regen > 0 ? regen : 1;
   if (!(costSP > 0)) return sDPS;
   // 稳态平均：一轮 = 充能时间 + 技能时间，避免 120s 窗口取整造成台阶
-  const need = Math.max(0, costSP - (refund || 0)) / r;
+  // minCyc：手动技能两次释放之间至少隔 minCyc 秒（不够时由普攻补足这段时间）
+  const need = Math.max(Math.max(0, costSP - (refund || 0)) / r, (minCyc || 0) - (overlap ? 0 : dur));
   if (overlap) {                       // 技能期与充能期重叠（强化一击类）
     const c = Math.max(need, dur);
     if (!(c > 0)) return sDPS;
@@ -138,6 +139,7 @@ const COV = {
   vic:    { label: '维多利亚', mult: l => 1.25 + 0.008 * l },
   she:    { label: '谢拉格', mult: l => 1.35 + 0.01 * l },
   swift:  { label: '迅捷' },
+  bq:     { label: '不屈' },   // 盟约效果不影响输出；只用它的层数（斥罪作战特质）
   fang:   { label: '协防干员' },   // 效果在 derive 里按精锐判定（120%/140%）
   sargon: { label: '萨尔贡（勾选自动+300攻速）', aspd: () => 300, flat: true }, // 勾选即 +300 攻速，不看层数
 };
@@ -149,7 +151,7 @@ const SEGS = { b: [1, 2], c: [1, 3], kx: [1, 3], ws: [1, 3], ll: [1, 4] };
 const MELEE_OPS = ['玛恩纳','火陈','赤刃明霄陈','仇白','佩佩','贝洛内','维娜·维多利亚','塔露拉'];
 const EQUIPS = [{"name":"维式重锤","tier":"Ⅰ","base":{"atk":0.15},"adv":{"atk":0.25},"desc":"【基础】攻击力+15%【进阶】攻击力+25%"},{"name":"源石溶剂","tier":"Ⅰ","base":{"atk":0.4},"adv":{"atk":0.6},"desc":"【基础】携带者每秒流失60点生命值，攻击力+40%【进阶】携带者每秒流失60点生命值，攻击力+60%"},{"name":"雪祀之衣","tier":"Ⅰ","base":{},"adv":{},"desc":"【基础】生命上限+15%，使携带者更不容易受到攻击且阻挡数-1【进阶】生命上限+25%，使携带者更不容易受到攻击且阻挡数-1"},{"name":"战栗维式重锤","tier":"Ⅱ","base":{"atk":0.2},"adv":{"atk":0.35},"desc":"【基础】攻击力+20%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒【进阶】攻击力+35%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒"},{"name":"萨尔贡浓茶","tier":"Ⅱ","base":{"regen":0.15},"adv":{"regen":0.25},"desc":"【基础】技力自然回复速度+0.15/秒【进阶】技力自然回复速度+0.25/秒"},{"name":"聚合急救箱","tier":"Ⅱ","base":{},"adv":{},"desc":"【基础】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其35%最大生命值【进阶】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其50%最大生命值"},{"name":"灵巧涡轮手套","tier":"Ⅱ","base":{"aspd":2},"adv":{"aspd":3},"desc":"【基础】部署后每秒攻击速度+2（最多叠加20次），受到伤害时失去该效果【进阶】部署后每秒攻击速度+3（最多叠加20次），受到伤害时失去该效果"},{"name":"叙拉古正装","tier":"Ⅲ","base":{"aspd":15},"adv":{"aspd":25},"desc":"【基础】攻击速度+15，携带者部署方向左右两侧的我方干员攻击速度+10【进阶】攻击速度+25，携带者部署方向左右两侧的我方干员攻击速度+15"},{"name":"精准狙击镜","tier":"Ⅲ","base":{"far":{"dist":3,"mult":0.3}},"adv":{"far":{"dist":3,"mult":0.5}},"desc":"【基础】攻击距离自身3格及以上的目标时，伤害提高30%【进阶】攻击距离自身3格及以上的目标时，伤害提高50%"},{"name":"炎国短刀","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】每开启一次技能，获得5%的攻击力加成（最多叠加10次）【进阶】每开启一次技能，获得8%的攻击力加成（最多叠加10次）"},{"name":"迅捷作战粮","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】部署时，获得3点技力；每有一个同盟约的其他干员，额外获得3点技力【进阶】部署时，获得6点技力；每有一个同盟约的其他干员，额外获得6点技力"},{"name":"阿戈尔重刃","tier":"Ⅲ","base":{"atk":0.4},"adv":{"atk":0.6},"desc":"【基础】攻击力+40%，攻击速度-10【进阶】攻击力+60%，攻击速度-10"},{"name":"奥术法阵","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】法术抗性+20，攻击使目标失去特殊能力5秒【进阶】法术抗性+30，攻击使目标失去特殊能力5秒"},{"name":"坚固维式重锤","tier":"Ⅲ","base":{"atk":0.25},"adv":{"atk":0.45},"desc":"【基础】攻击力+25%；首次受到致命伤害时生命值不低于1，持续8秒【进阶】攻击力+45%；首次受到致命伤害时生命值不低于1，持续8秒"},{"name":"加速维式重锤","tier":"Ⅲ","base":{"atk":0.25,"aspd":30},"adv":{"atk":0.45,"aspd":30},"desc":"【基础】攻击力+25%；攻击速度+30【进阶】攻击力+45%；攻击速度+30"},{"name":"突袭手雷","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】每次部署后的10秒内，攻击时使目标晕眩2秒【进阶】每次部署后的15秒内，攻击时使目标晕眩2秒"},{"name":"乌萨斯呼吸器","tier":"Ⅲ","base":{"atk":0.2},"adv":{"atk":0.3},"desc":"【基础】阻挡数+1，攻击力+20%，每次再部署时上述加成效果叠加（最多叠加2次）【进阶】阻挡数+1，攻击力+30%，每次再部署时上述加成效果叠加（最多叠加3次）"},{"name":"多功能补剂","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】携带者每次造成伤害时，自身所属已激活盟约临时层数+1（每场战斗最多叠加12层）【进阶】携带者每次造成伤害时，自身所属已激活盟约临时层数+2（每场战斗最多叠加24层）"},{"name":"伊比利亚骨刺刀","tier":"Ⅲ","base":{"bone":{"times":1,"mult":0.25}},"adv":{"bone":{"times":2,"mult":0.25}},"desc":"【基础】携带者每次造成伤害时，额外造成1次相当于自身攻击力25%的法术伤害【进阶】携带者每次造成伤害时，额外造成2次相当于自身攻击力25%的法术伤害"},{"name":"蜂鸣器","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】更容易受到攻击，生命上限+40%【进阶】更容易受到攻击，生命上限+60%"},{"name":"伪装服","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】首次受到伤害后获得隐匿，持续15秒【进阶】首次受到伤害后获得隐匿，持续25秒"},{"name":"卡西米尔竞技旗","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】部署后15秒内造成的伤害提升至135%，随后逐渐衰减【进阶】部署后15秒内造成的伤害提升至160%，随后逐渐衰减"},{"name":"灼燃维式重锤","tier":"Ⅳ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成法术伤害时附带相当于10%伤害的灼燃损伤【进阶】攻击力+50%；造成法术伤害时附带相当于10%伤害的灼燃损伤"},{"name":"护盾无人机","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】治疗时有10%概率使目标获得1层护盾（最多1层）【进阶】治疗时有15%概率使目标获得1层护盾（最多1层）"},{"name":"莱塔尼亚小鼓","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者攻击范围内每次有单位被击倒时回复2技力【进阶】携带者攻击范围内每次有单位被击倒时回复4技力"},{"name":"谢拉格不融冰","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】造成伤害时有12%概率对目标施加1.5秒的寒冷【进阶】造成伤害时有20%概率对目标施加1.5秒的寒冷"},{"name":"可靠怀表","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者技能开启所需技力-20%，但技能期间攻击速度-25%【进阶】携带者技能开启所需技力-40%，但技能期间攻击速度-25%"},{"name":"驱逐者警棍","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】携带者对受到晕眩、冻结、恐惧等异常效果影响的敌人造成的伤害提升30%，若与“驱逐者瓦斯”同时持有则组合为“驱逐者防暴装备”"},{"name":"动能单手弩","tier":"Ⅳ","base":{"roll":{"p":0.3,"mult":1.3}},"adv":{"roll":{"p":0.3,"mult":1.3}},"desc":"【基础&进阶】造成伤害时有30%概率使该次攻击力提升至130%；若与“动能加速器”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之喙","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】每次造成伤害时回复相当于造成伤害5%的生命值；若与“汲取者之心”同时持有则组合为“汲取者之镰”"},{"name":"双模机械臂","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害【进阶】攻击力+50%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害"},{"name":"电流维式重锤","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性【进阶】攻击力+50%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性"},{"name":"佣兵名牌","tier":"Ⅴ","base":{"atk":0.06},"adv":{"atk":0.12},"desc":"【基础】每有一种激活的盟约，使携带者攻击力+6%、生命上限+6%（最多叠加8次）【进阶】每有一种激活的盟约，使携带者攻击力+12%、生命上限+12%（最多叠加8次）"},{"name":"瓶装烈性反应","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础】携带者对处于元素爆发状态的敌人造成的伤害额外增加30%【进阶】携带者对处于元素爆发状态的敌人造成的伤害额外增加50%"},{"name":"驱逐者瓦斯","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，若与“驱逐者警棍”同时持有则组合为“驱逐者防暴装备”"},{"name":"天马之枪","tier":"Ⅵ","base":{"atk":0.5},"adv":{"atk":0.5},"desc":"【基础&进阶】攻击力+50%，若与“天马之盔”同时持有则组合为“天马之耀”"},{"name":"动能加速器","tier":"Ⅵ","base":{"stack":{"per":2,"max":60}},"adv":{"stack":{"per":2,"max":60}},"desc":"【基础&进阶】每次攻击或治疗时攻击速度+2（最高60层）；若与“动能单手弩”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之心","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0）；若与“汲取者之喙”同时持有则组合为“汲取者之镰”"},{"name":"终极维式重锤","tier":"Ⅵ","base":{},"adv":{},"desc":"【基础&进阶】携带者获得当前场上所有维式重锤特殊效果，且每有一种带有特殊效果的维式重锤自身攻击力额外+20%"},{"name":"动能轰击弩","tier":"Ⅵ","base":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"adv":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"desc":"【基础&进阶】造成伤害时有30%概率使攻击力提升至130%；每次攻击后攻击速度+2（最高60层），攻击速度叠加达到上限后每次攻击时有30%概率对攻击范围内随机敌人造成自身攻击力100%的范围物理伤害"},{"name":"汲取者之镰","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0），每次造成伤害时回复相当于造成伤害5%的生命值；携带者处于技能期间时上述效果翻倍且自身无法被治疗"},{"name":"驱逐者防暴装备","tier":"Ⅵ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，且对受这类异常状态影响的敌人造成伤害提升30%；携带者处于技能期间时，每次施加这类异常状态时有50%概率将其传递给附近另一名敌人"},{"name":"天马之耀","tier":"Ⅵ","base":{"atk":0.5},"adv":{"atk":0.5},"desc":"【基础&进阶】生命上限+60%，每秒恢复8%最大生命值；攻击力+50%，造成伤害时额外造成攻击力30%真实伤害"}];
 
-const VER = {"仇白":{"init":{"atk":639,"iv":1.3},"elite":{"atk":778,"iv":1.3}},"烛煌":{"init":{"atk":612,"iv":1.6},"elite":{"atk":779,"iv":1.6}},"佩佩":{"init":{"atk":1083,"iv":1.8},"elite":{"atk":1307,"iv":1.8}},"真言":{"init":{"atk":641,"iv":1.6},"elite":{"atk":818,"iv":1.6}},"雪猎":{"init":{"atk":831,"iv":1.6},"elite":{"atk":1013,"iv":1.6}},"圣聆初雪":{"init":{"atk":790,"iv":2.0},"elite":{"atk":931,"iv":2.0}},"浊心斯卡蒂":{"init":{"atk":441,"iv":1.3},"elite":{"atk":522,"iv":1.3}},"贝洛内":{"init":{"atk":490,"iv":0.78},"elite":{"atk":616,"iv":0.78}},"荒芜拉普兰德":{"init":{"atk":316,"iv":1.3},"elite":{"atk":392,"iv":1.3}},"玛恩纳":{"init":{"atk":331,"iv":1.2},"elite":{"atk":390,"iv":1.2}},"维伊":{"init":{"atk":1142,"iv":3},"elite":{"atk":1405,"iv":3}},"塔露拉":{"init":{"atk":817,"iv":1.2},"elite":{"atk":914,"iv":1.2}},"蓝毒":{"init":{"atk":460,"iv":1},"elite":{"atk":576,"iv":1}},"艾雅法拉":{"init":{"atk":588,"iv":1.6},"elite":{"atk":713,"iv":1.6}},"空弦":{"init":{"atk":470,"iv":1.0},"elite":{"atk":562,"iv":1.0}},"逻各斯":{"init":{"atk":641,"iv":1.6},"elite":{"atk":791,"iv":1.6}},"维什戴尔":{"init":{"atk":641,"iv":2.1},"elite":{"atk":767,"iv":2.1}},"维娜·维多利亚":{"init":{"atk":601,"iv":1.25},"elite":{"atk":726,"iv":1.25}},"奥尔佳":{"init":{"atk":563,"iv":1.05},"elite":{"atk":660,"iv":1.05}},"黑键":{"init":{"atk":1247,"iv":3.0},"elite":{"atk":1525,"iv":3.0}},"鸿雪":{"init":{"atk":741,"iv":1.6},"elite":{"atk":977,"iv":1.6}},"暴躁铁皮":{"init":{"atk":716,"iv":1.6},"elite":{"atk":851,"iv":1.6}},"赤刃明霄陈":{"init":{"atk":596,"iv":1.25},"elite":{"atk":723,"iv":1.25}},"锏":{"init":{"atk":545,"iv":1.3},"elite":{"atk":735,"iv":1.3}},"莫菲丝":{"init":{"atk":624,"iv":1.6},"elite":{"atk":747,"iv":1.6}},"丰川祥子":{"init":{"atk":646,"iv":1.3},"elite":{"atk":815,"iv":1.3}},"蕾缪安":{"init":{"atk":1082,"iv":2.7},"elite":{"atk":1373,"iv":2.7}},"霍尔海雅":{"init":{"atk":578,"iv":1.6},"elite":{"atk":701,"iv":1.6}}};
+const VER = {"仇白":{"init":{"atk":639,"iv":1.3},"elite":{"atk":778,"iv":1.3}},"烛煌":{"init":{"atk":612,"iv":1.6},"elite":{"atk":779,"iv":1.6}},"佩佩":{"init":{"atk":1083,"iv":1.8},"elite":{"atk":1307,"iv":1.8}},"真言":{"init":{"atk":641,"iv":1.6},"elite":{"atk":818,"iv":1.6}},"雪猎":{"init":{"atk":831,"iv":1.6},"elite":{"atk":1013,"iv":1.6}},"圣聆初雪":{"init":{"atk":790,"iv":2.0},"elite":{"atk":931,"iv":2.0}},"浊心斯卡蒂":{"init":{"atk":441,"iv":1.3},"elite":{"atk":522,"iv":1.3}},"贝洛内":{"init":{"atk":490,"iv":0.78},"elite":{"atk":616,"iv":0.78}},"荒芜拉普兰德":{"init":{"atk":316,"iv":1.3},"elite":{"atk":392,"iv":1.3}},"玛恩纳":{"init":{"atk":331,"iv":1.2},"elite":{"atk":390,"iv":1.2}},"维伊":{"init":{"atk":1142,"iv":3},"elite":{"atk":1405,"iv":3}},"塔露拉":{"init":{"atk":817,"iv":1.2},"elite":{"atk":914,"iv":1.2}},"蓝毒":{"init":{"atk":460,"iv":1},"elite":{"atk":576,"iv":1}},"艾雅法拉":{"init":{"atk":588,"iv":1.6},"elite":{"atk":713,"iv":1.6}},"空弦":{"init":{"atk":470,"iv":1.0},"elite":{"atk":562,"iv":1.0}},"逻各斯":{"init":{"atk":641,"iv":1.6},"elite":{"atk":791,"iv":1.6}},"维什戴尔":{"init":{"atk":641,"iv":2.1},"elite":{"atk":767,"iv":2.1}},"维娜·维多利亚":{"init":{"atk":601,"iv":1.25},"elite":{"atk":726,"iv":1.25}},"奥尔佳":{"init":{"atk":563,"iv":1.05},"elite":{"atk":660,"iv":1.05}},"黑键":{"init":{"atk":1247,"iv":3.0},"elite":{"atk":1525,"iv":3.0}},"鸿雪":{"init":{"atk":741,"iv":1.6},"elite":{"atk":977,"iv":1.6}},"暴躁铁皮":{"init":{"atk":716,"iv":1.6},"elite":{"atk":851,"iv":1.6}},"赤刃明霄陈":{"init":{"atk":596,"iv":1.25},"elite":{"atk":723,"iv":1.25}},"锏":{"init":{"atk":545,"iv":1.3},"elite":{"atk":735,"iv":1.3}},"莫菲丝":{"init":{"atk":624,"iv":1.6},"elite":{"atk":747,"iv":1.6}},"丰川祥子":{"init":{"atk":646,"iv":1.3},"elite":{"atk":815,"iv":1.3}},"蕾缪安":{"init":{"atk":1082,"iv":2.7},"elite":{"atk":1373,"iv":2.7}},"霍尔海雅":{"init":{"atk":578,"iv":1.6},"elite":{"atk":701,"iv":1.6}},"斥罪":{"init":{"atk":751,"iv":1.6},"elite":{"atk":931,"iv":1.6}}};
 
 /* ===== 干员：use = 该干员吃到的盟约 ===== */
 const OPS = [
@@ -537,12 +539,12 @@ const OPS = [
       const ni = interval20(1.6, d.aspd, 3);
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
       // 风雪连弩：180%×2 连击 + 裂云兽 180%（初始 SP 7 / 消耗 14）
-      const cast = applyDef(atk * SV(1.60, 1.80) * d.dmgMult) * 2 + applyDef(atk * 1.80 * d.dmgMult);
-      const extra = cast - applyDef(atk * d.dmgMult);   // 技能替换一次普攻
-      return { normalDPS, skillDPS: normalDPS, extra, initSP: 7, costSP: 14, dur: 0, atk, regen: 1, ni };
+      const cast = applyDef(atk * SV(1.60, 1.80) * d.dmgMult) * 2 + applyDef(atk * 1.80 * d.dmgMult) + arcExtra(2, atk);   // 奥术：两连击各 1 段
+      const extra = cast;                               // 立即打出、不占攻击时间 ⇒ 整段技能伤害额外加上（不替换普攻）
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 7, costSP: SV(20, 14), dur: 0, atk, regen: 1, ni };
     },
     formula: ['面板 = 912 × (1 + 攻击类盟约%)（精锐 1101，可把层数当量自行折算）',
-      '平A：1 段；技能「风雪连弩」：180% × 2 连击（对非移动 210%）+ 裂云兽 180% 物理（开技能时触发），消耗 14 / 初始 7',
+      '平A：1 段；技能「风雪连弩」：180% × 2 连击（对非移动 210%）+ 裂云兽 180% 物理（开技能时触发），技力 7/20（4级）、7/14（7级）；手动技能两次释放至少隔 2.2 秒；立即打出、不占攻击时间，伤害直接叠加在普攻之上',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；平A 1 段、技能 2 段'] },
   { id: 'vn', name: '维娜·维多利亚', color: '#ffd166', use: ['vic', ...GEN],
     defaultOn: ['vic'],
@@ -789,6 +791,27 @@ const OPS = [
       '天赋「传承终焉」：攻击空中目标攻击力提升至 120%；Boss 一般不会被浮空，默认不开',
       '作战特质（开技能时已激活盟约层数 +4/+8，每场至多 8/16 层）未计入，层数请直接填在盟约里',
       '奥术：每段独立附加；普攻 1 段、技能每次攻击 9 段'] },
+
+  { id: 'cz', name: '斥罪', color: '#c0c7d1', use: ['sira', 'bq', 'assault', 'precise', 'yan', 'ling', 'vic', 'she', 'arc'],
+    defaultOn: ['sira', 'bq'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      // 面板（树海手册 Ⅳ 阶，精二60 ×1.1、信赖 0、潜能 1）：初始 683×1.1=751（无模组）；精锐 (811+X模组35)×1.1=931
+      const b0 = VER['斥罪'] ? VER['斥罪'][s._ver ? 'elite' : 'init'].atk : 931;
+      // 作战特质：叙拉古+不屈每叠加 3 层，攻击力 +1%（初始）/+2%（精锐）；只算已勾选盟约的层数
+      const lay = ((s._on && s._on.sira) ? s.sira : 0) + ((s._on && s._on.bq) ? s.bq : 0);
+      const atk = b0 * (1 + d.atkBonus + SV(0.01, 0.02) * Math.floor(lay / 3));
+      const ni = interval20(1.6, d.aspd, 3);
+      const dphN = applyDef(atk * d.dmgMult) + arcExtra(1, atk);
+      const normalDPS = dphN / ni;
+      // S1「一锤定音」（自然回复/自动）：下次攻击额外造成 160%/180% 法伤（额外 1 段）；技力 0/5、0/4
+      const extra = applyRes(atk * SV(1.60, 1.80) * d.dmgMult) + arcExtra(1, atk);
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: SV(5, 4), dur: 0, atk, regen: 1, auto: true, ni, dphN };
+    },
+    formula: ['面板 = 751（初始）/ 931（精锐，X 模组 1 级）× (1 + 攻击类盟约% + 作战特质：叙拉古+不屈每 3 层 +1%/+2%)，攻击间隔 1.6 秒，普攻物理',
+      'S1「一锤定音」（自然回复，自动）：每 5 秒（4级）/4 秒（7级）一次，下次攻击额外造成 160%/180% 法术伤害',
+      '未计入：蓄力额外效果（攻击力提升至 180% 并晕眩，只有攒满不放时才有；打 Boss 时技力一满就自动打出）；天赋「荆棘环身」（被攻击时反伤 50%，取决于 Boss 攻击频率）',
+      '奥术：每段独立附加；普攻 1 段，技能额外法伤算 1 段'] },
 
 ];
 
@@ -1040,18 +1063,16 @@ function cycleOf(op, r) {
   // 期望返还 = p × (消耗 − 最少 1 次)，这样 p=1 时仍保留最小循环，不会把概率当成必然
   const quick = st.swift || st.on.swift;   // 本人是迅捷干员，或本页勾了迅捷盟约
   const refund = quick ? swP * Math.min(Math.max(0, costNow - 1), Rmax) : 0;
-  let cyc = cycle120(r.normalDPS, r.skillDPS, r.initSP, costNow, r.dur, r.regen || 1, refund, r.extra, op.overlap);
-  // 手动技能每 2.2 秒最多放一次；自动/攻击回复技能（op.auto）不受此限
-  if (!(op.auto || r.auto) && (costNow > 0) && cyc < MIN_CYCLE) {
-    const need = Math.max(MIN_CYCLE - r.dur, 0);
-    cyc = (r.normalDPS * need + r.skillDPS * Math.min(r.dur, MIN_CYCLE)) / MIN_CYCLE;
-  }
+  // 手动技能每 2.2 秒最多放一次（一轮 = 充能 + 技能 ≥ 2.2 秒）；自动/攻击回复技能（op.auto / r.auto）不受此限
+  // ⚠ 原写法拿「周期 DPS」去和 2.2 秒比，单位不同，限制从未生效
+  const minCyc = (op.auto || r.auto) ? 0 : MIN_CYCLE;
+  const cyc = cycle120(r.normalDPS, r.skillDPS, r.initSP, costNow, r.dur, r.regen || 1, refund, r.extra, op.overlap, minCyc);
   return { cyc: cyc, swP: swP, costMul: costMul };
 }
 
 /* ===== 伊比利亚：通用持续法术伤害（任意干员勾选即生效） ===== */
 // 每次造成伤害附加 (11+0.06×层数)% 攻击力/秒，最多 10 层；层数按攻击间隔折算（攻速越快叠得越满）
-const BASE_IV = { m: 1.2, b: 1.0, x: 1.6, v: 3.0, c: 1.25, l: 1.6, e: 0.78, zh: 1.6, qb: 1.3, pp: 1.8, zy: 1.6, sn: 2.0, kx: 1.0, tl: 1.2, ll: 1.3, ws: 2.1, jn: 1.3, mf: 1.6, sa: 1.3, lm: 2.7, hh: 1.6 };
+const BASE_IV = { m: 1.2, b: 1.0, x: 1.6, v: 3.0, c: 1.25, l: 1.6, e: 0.78, zh: 1.6, qb: 1.3, pp: 1.8, zy: 1.6, sn: 2.0, kx: 1.0, tl: 1.2, ll: 1.3, ws: 2.1, jn: 1.3, mf: 1.6, sa: 1.3, lm: 2.7, hh: 1.6, cz: 1.6 };
 function iberiaDot(op, d, r) {
   const st = state[op.id];
   if (!st.on.iberia) return 0;
@@ -1159,7 +1180,7 @@ function drawChart(op) {
     const d = derive(op), s = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk, _m: st.m });
     setArcR(st);
     const r = op.compute(s, d);
-    pts.push({ x: i, y: cycle120(r.normalDPS, r.skillDPS, r.initSP, r.costSP, r.dur, r.regen || 1) });
+    pts.push({ x: i, y: cycleOf(op, r).cyc });
   }
   st.L[pk] = save;
   let maxY = 0; pts.forEach(p => maxY = Math.max(maxY, p.y)); maxY = (maxY || 1) * 1.1;
