@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.81</title>
+<title>卫戍协议 DPS 计算器 v1.84</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -47,8 +47,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.81</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.81</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.84</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.84</span></h1>
   <div class="sub">16 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
 </header>
 
@@ -164,13 +164,13 @@ const OPS = [
     defaultOn: ['kaz'],
     extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
-      const tri = true; // 默认精锐（三连）
+      const tri = !!s._ver; // 精锐才有三连（初始按 4 级）
       const kz = (s._on && s._on.kaz) ? s.kaz : 0;
       const base = (VER['玛恩纳'] ? VER['玛恩纳'][s._ver ? 'elite' : 'init'].atk : (tri ? 390 : 331)) + Math.floor(kz / 5) * (tri ? 20 : 10);
       const atk = base * (1 + d.atkBonus + 2.0) * 1.1;
       const si = interval20(1.2, d.aspd, 3);
       const hits = Math.floor(26 / si);
-      const tr = (atk * SV(0.10, 0.11) + (s._x.kaz6 ? atk * 0.65 : 0)) * d.dmgMult;
+      const tr = atk * SV(0.10, 0.11) * d.dmgMult;   // 技能：卡西米尔干员攻击附带玛恩纳 10%/11% 真伤（6 卡真伤由 calc() 统一加，避免重复）
       // 奥术：每次技能攻击 2 段（物理 + 真伤）
       return { normalDPS: 0, skillDPS: ((applyDef(atk * SV(1.25, 1.50) * d.dmgMult)) + tr + arcExtra(2, atk)) * hits / 26,
         initSP: tri ? 20 : 15, costSP: tri ? 45 : 50, dur: 26, atk, nh: hits };
@@ -186,8 +186,8 @@ const OPS = [
       const ib = (s._on && s._on.iberia) ? s.iberia : 0;
       // 作战能力（本干员专属）：伊比利亚每层 +1% 攻击力
       const atk = (VER['蓝毒'] ? VER['蓝毒'][s._ver ? 'elite' : 'init'].atk : 576) * (1 + d.atkBonus + 0.01 * ib);
-      const dot = 75; // 神经毒素 75/s（默认常开）；伊比利亚的持续伤害由通用逻辑统一附加
-      const ni = interval20(1.0, d.aspd, 3);
+      const dot = SV(30, 75); // 天赋中毒：精一 30/s（初始）、精二 75/s（精锐）；伊比利亚的持续伤害由通用逻辑统一附加
+      const ni = interval20(1.0, d.aspd + (s._ver ? 8 : 0), 3);   // Y 模组（精锐）：范围内有地面敌人攻速 +8
       // 奥术：直伤 1 段/次 + 毒 DoT 整条每秒 1 段（不随层数/6伊增加段数）
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni + dot + arcExtra(1, atk);
       // 二重射击（攻击回复，每 3 次攻击触发）：额外 155% 物理
@@ -206,14 +206,16 @@ const OPS = [
       // 作战能力（本干员专属）：莱塔尼亚/奥术每层 +1% 攻击力、+0.02/s 技力回复
       const atk = (VER['艾雅法拉'] ? VER['艾雅法拉'][s._ver ? 'elite' : 'init'].atk : 713) * (1 + d.atkBonus + 0.14 + 0.01 * (leyL + arcL));
       const sk = atk + (VER['艾雅法拉'] ? VER['艾雅法拉'][s._ver ? 'elite' : 'init'].atk : 713) * SV(0.70, 0.85);
+      if (s._ver) _resCut += 10;   // X 模组（精锐）：无视目标 10 点法抗
       const si = interval20(0.5, d.aspd, 3), ni = interval20(1.6, d.aspd, 3);
       const hits = Math.floor(15 / si);
       // 奥术：每段独立附加（普攻 1 段、火山每次 1 段）
       return { normalDPS: (applyRes(atk * d.dmgMult) + arcExtra(1, atk)) / ni,
         skillDPS: (applyRes(sk * d.dmgMult) + arcExtra(1, sk)) * hits / 15, ni, nh: hits,
-        initSP: 51, costSP: 80, dur: 15, atk, regen: 1 + 0.02 * (leyL + arcL) };
+        initSP: SV(33, 40) + 11, costSP: 80, dur: 15, atk, regen: 1 + 0.02 * (leyL + arcL) };   // 天赋「乱火」：部署后随机 +7~15 技力（按均值 11）
     },
     formula: ['面板 = 713 × (1 + 攻击类盟约% + 炎息14% + 作战能力：莱塔尼亚/奥术每层 +1%)；火山技能 +85% 攻（加算）',
+      '火山技力：4 级 33/80、7 级 40/80，初始技力另加天赋「乱火」部署随机 7~15（按均值 11）',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)，普攻 1 段、火山 1 段；技力回复 1 + 0.02×(莱塔尼亚+奥术)/秒'] },
   { id: 'v', name: '维伊', color: '#ff7b9c', use: ['us', ...GEN, 'sira', 'arc'],
     defaultOn: ['us'],
@@ -229,10 +231,10 @@ const OPS = [
         k++;
         const a = atkBase * (1 + SV(0.09, 0.11) * st);
         dmg += applyRes(a * d.dmgMult) + arcExtra(1, a); st = Math.min(st + 1, SV(8, 9));
-        t += interval20(2.5, d.aspd + 30 + SV(6, 7) * st + usL, 3);
+        t += interval20(2.5, d.aspd + (s._ver ? 30 : 0) + SV(6, 7) * st + usL, 3);
       }
-      const ni = interval20(3.0, d.aspd + 30 + usL, 3);
-      return { normalDPS: (applyRes(atkBase * d.dmgMult) + arcExtra(1, atkBase)) / ni + dot + arcDot, skillDPS: dmg / 28 + dot + arcDot, initSP: 6, costSP: 34, dur: 28, atk: atkBase,
+      const ni = interval20(3.0, d.aspd + (s._ver ? 30 : 0) + usL, 3);   // Y 模组（精锐）：有储存能量时攻速 +30（按常驻）
+      return { normalDPS: (applyRes(atkBase * d.dmgMult) + arcExtra(1, atkBase)) / ni + dot + arcDot, skillDPS: dmg / 28 + dot + arcDot, initSP: SV(4, 6), costSP: SV(36, 34), dur: 28, atk: atkBase,
         ni, dphN: applyRes(atkBase * d.dmgMult) + arcExtra(1, atkBase), dphS: dmg / Math.max(1, k) };
     },
     formula: ['面板 = 1405 × (1 + 攻击类盟约% + 转置10%)',
@@ -266,15 +268,15 @@ const OPS = [
       const atk = (VER['逻各斯'] ? VER['逻各斯'][s._ver ? 'elite' : 'init'].atk : 791) * (1 + d.atkBonus);
       const trait = 2 * Math.floor((visL + arcL) / 3);   // 远见的攻速只有逻各斯吃（其他人只吃给钱）
       const si = interval20(1.6, d.aspd + trait, 3);
-      const evo = 0.4 * 0.7 * 2;
+      const evo = s._ver ? 0.4 * 0.65 * 2 : 0.4 * 0.60 * 1;   // 天赋：初始 40%×60%×1 个目标；精锐 Y 模组 3 级 40%×65%×2 个目标
       const hits = Math.floor(30 / si);
       // 奥术：每段独立附加（普攻 1 段、技能每次 1 段）
       return { normalDPS: (applyRes((atk + 165 + evo * atk) * d.dmgMult) + arcExtra(1, atk)) / si,
-        skillDPS: (applyRes(((atk * SV(2.6, 3.2)) + 165 + evo * atk * SV(2.6, 3.2)) * d.dmgMult) + arcExtra(1, atk)) * hits / 30,
-        initSP: 18, costSP: 45, dur: 30, atk, regen: 1 + 1 / si, ni: si, nh: hits };
+        skillDPS: (applyRes(((atk + (VER['逻各斯'] ? VER['逻各斯'][s._ver ? 'elite' : 'init'].atk : 791) * SV(1.6, 2.2)) * (1 + evo) + 165) * d.dmgMult) + arcExtra(1, atk)) * hits / 30,
+        initSP: SV(9, 18), costSP: 45, dur: 30, atk, regen: 1 + (s._ver ? 1 / si : 0), ni: si, nh: hits };   // Y 模组：普攻命中领袖 +1 技力（精锐）
     },
-    formula: ['面板 = 791 × (1 + 攻击类盟约%)；延异视阈 技能伤害 +220%',
-      '攻速 = 2×floor((远见+奥术)/3) + 灵巧（远见的攻速只有逻各斯吃，其他人只吃给钱）；殂魂具辞 +165；语汇演化 40%×70%×2',
+    formula: ['面板 = 791 × (1 + 攻击类盟约%)；延异视阈 攻击力 +160%（4级）/+220%（7级），与攻击类盟约同括号',
+      '攻速 = 2×floor((远见+奥术)/3) + 灵巧（远见的攻速只有逻各斯吃，其他人只吃给钱）；殂魂具辞 +165；天赋额外法伤：初始 40%×60%×1 个目标、精锐（Y 模组 3 级）40%×65%×2 个目标；Y 模组每次攻击 +1 技力（精锐）',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)，普攻 1 段、技能 1 段'] },
   { id: 'e', name: '贝洛内', color: '#ffd166', use: ['sira', 'assault', ...GEN, 'arc'],
     defaultOn: ['sira'],
@@ -284,7 +286,7 @@ const OPS = [
       // 作战特质（树海手册）：叙拉古+突袭每叠加 3 层，攻击力 +1%（初始）/+2%（精锐）；只算已勾选盟约的层数
       const lay = ((s._on && s._on.sira) ? s.sira : 0) + ((s._on && s._on.assault) ? s.assault : 0);
       const atk = (VER['贝洛内'] ? VER['贝洛内'][s._ver ? 'elite' : 'init'].atk : 616) * (1 + SV(0.01, 0.02) * Math.floor(lay / 3) + d.atkBonus);
-      const aspd = 10;                              // 斗士 +10；叙拉古攻速由盟约勾选统一加（d.aspd），不再重复
+      const aspd = s._ver ? 10 : 0;                 // Y 模组（精锐）：生命高于 50% 攻速 +10；叙拉古攻速由盟约勾选统一加（d.aspd）
       const ni = interval20(0.78, d.aspd + aspd, 3);
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;   // 6 叙拉古的每秒真伤由外层统一计算
       if (s._sk === 1) {
@@ -300,7 +302,7 @@ const OPS = [
       return { normalDPS, skillDPS: (applyDef(atk * SV(1.55, 1.70) * d.dmgMult) + arcExtra(1, atk)) * hits / dur,
         initSP: 14, costSP: SV(29, 26), dur, atk, ni, nh: hits };
     },
-    formula: ['面板 = 490（初始）/ 616（精锐）× (1 + 攻击类盟约% + 作战特质：叙拉古+突袭每 3 层 +1%（初始）/+2%（精锐）)；叙拉古攻速 25+0.8/层，斗士 +10',
+    formula: ['面板 = 490（初始）/ 616（精锐）× (1 + 攻击类盟约% + 作战特质：叙拉古+突袭每 3 层 +1%（初始）/+2%（精锐）)；叙拉古攻速 25+0.8/层，Y 模组（精锐）攻速 +10',
       'S1「家主的余裕」（攻击回复，自动）：每 4 次攻击后，下一次攻击造成 2 段 180%（4级）/210%（7级）物理伤害；技力 0/4',
       'S2「军师的手段」（自然回复，手动）：攻速 +40（4级）/+60（7级），每次攻击 155%/170%，持续 15/18 秒；技力 14/29（4级）、14/26（7级）',
       '天赋减防（每次 −7%，叠 5 层）未计入',
@@ -313,21 +315,22 @@ const OPS = [
     compute(s, d) {
       const on = !!s._x.burst;
       _resCut = on ? 20 : 0;   // 灼燃爆条：10 秒内敌方法抗 -20
-      const atk = (VER['烛煌'] ? VER['烛煌'][s._ver ? 'elite' : 'init'].atk : 779) * (1 + d.atkBonus + (on ? 0.10 : 0)); // 熔点引爆：10s 内攻击 +10%
+      const atk = (VER['烛煌'] ? VER['烛煌'][s._ver ? 'elite' : 'init'].atk : 779) * (1 + d.atkBonus + (on && s._ver ? 0.10 : 0)); // X 模组 3 级天赋：爆条后 10s 攻击 +10%（精锐）
+      const brk = (on && s._ver) ? 1.10 : 1;   // X 模组特性：对元素爆发期间的敌人伤害 ×1.1（精锐）
       const ni = interval20(1.6, d.aspd, 3);
-      const burstDPS = on ? (atk * 4.20 + 7000) / 10 : 0; // 每 10s 爆发：420%攻 + 7000 元素（真实伤害）
-      const skAtk = atk * (1 + SV(0.70, 0.85));
+      const burstDPS = on ? (atk * SV(3.50, 4.20) + 7000) / 10 : 0; // 每 10s 爆发：天赋 350%（初始）/420%（精锐，X 模组 3 级）攻 + 7000 元素
+      const skAtk = atk + (VER['烛煌'] ? VER['烛煌'][s._ver ? 'elite' : 'init'].atk : 779) * SV(0.70, 0.85);   // 技能加攻与攻击类盟约同括号
       const ssi = interval20(0.3, d.aspd, 3); // 攻击间隔 -1.3（1.6 → 0.3s）
       // 奥术：每段独立附加（主攻 1 段；爆条时元素 70% 再 1 段）
       const arcSegs = on ? 2 : 1;
       // 70% 元素伤害 = 真实伤害（无视防御/法抗）；不爆条则不触发
-      const perShot = applyRes(skAtk * (on ? 1.10 : 1) * d.dmgMult) + (on ? skAtk * SV(0.60, 0.70) : 0);
-      return { normalDPS: (applyRes(atk * (on ? 1.10 : 1) * d.dmgMult) + arcExtra(arcSegs, atk)) / ni + burstDPS,
-        skillDPS: (perShot + arcExtra(arcSegs, skAtk)) / ssi + burstDPS, initSP: 16, costSP: 34, dur: Math.ceil(ssi * 21), atk,
-        dphN: applyRes(atk * (on ? 1.10 : 1) * d.dmgMult) + arcExtra(arcSegs, atk), dphS: perShot + arcExtra(arcSegs, skAtk) };
+      const perShot = applyRes(skAtk * brk * d.dmgMult) + (on ? skAtk * SV(0.60, 0.70) : 0);
+      return { normalDPS: (applyRes(atk * brk * d.dmgMult) + arcExtra(arcSegs, atk)) / ni + burstDPS,
+        skillDPS: (perShot + arcExtra(arcSegs, skAtk)) / ssi + burstDPS, initSP: SV(13, 16), costSP: SV(37, 34), dur: Math.ceil(ssi * SV(18, 21)), atk,
+        dphN: applyRes(atk * brk * d.dmgMult) + arcExtra(arcSegs, atk), dphS: perShot + arcExtra(arcSegs, skAtk) };
     },
-    formula: ['面板 = 779 × (1 + 攻击类盟约% + 熔点引爆10%)；技能3 +85% 攻',
-      '技能3：+85% 攻、间隔 -1.3（1.6→0.3s）、21 发；爆条时 +10% 攻、伤害 ×1.1、额外 70% 元素（真实伤害）、每 10s 一次 420%攻+7000 元素',
+    formula: ['面板 = 779 × (1 + 攻击类盟约% + 熔点引爆10%)；技能3 攻击力 +70%（4级）/+85%（7级），同一括号相加',
+      '技能3：间隔 -1.3（1.6→0.3s）、18/21 发；爆条时额外 60%/70% 元素、每 10s 一次天赋 350%（初始）/420%（精锐）攻 + 7000 元素；精锐 X 模组：爆条后 +10% 攻、对爆发中敌人伤害 ×1.1',
       '灼燃爆条：10 秒内敌方法抗 -20（直接加算）、立即 7000 元素伤害；爆条期间烛煌法伤部分吃这 -20',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；主攻 1 段，爆条时元素 70% 再 1 段（共 2 段）',
       '天生迅捷干员：技能结束概率回技力默认生效（页面不显示迅捷勾选框）'] },
@@ -341,7 +344,7 @@ const OPS = [
       const ni = interval20(1.3, d.aspd, 3);
       const bound = !!s._x.bound;
       const phys = applyDef(atk * d.dmgMult);                                   // 物理 100%
-      const arts = applyRes(atk * (0.10 + (bound ? 0.40 : 0)) * d.dmgMult);      // 附魔 10% + 入隙 40%
+      const arts = applyRes(atk * ((s._ver ? 0.10 : 0) + (bound ? 0.40 : 0)) * d.dmgMult);      // X 模组附魔 10%（精锐）+ 入隙 40%
       const normalDPS = (phys + arts) / ni;
       // 奥术：每段独立附加，一轮 6 段（4 次普攻×1 段 + 留羽 2 段）；模组 10% 是「预计算附加」，不单独触发
       const arcHits = 4 * 1 + 2;
@@ -366,15 +369,15 @@ const OPS = [
       while (t < 40 && n++ < 200) {
         k++;
         const stacks = Math.min(4, n);
-        const atkNow = atk * (1 + SV(1.50, 1.80) + SV(0.13, 0.16) * stacks);
-        const a = atkNow * (s._x.splash ? 1.15 : 1);
+        const atkNow = atk + (VER['佩佩'] ? VER['佩佩'][s._ver ? 'elite' : 'init'].atk : 1307) * (SV(1.50, 1.80) + SV(0.13, 0.16) * stacks);   // 同括号
+        const a = atkNow * (s._ver && s._x.splash ? 1.15 : 1);   // X 模组（精锐）：溅射范围 ≥3 敌人攻击力 115%
         dmg += applyDef(a * d.dmgMult) + arcExtra(1, atkNow);
         t += si;
       }
-      return { normalDPS, skillDPS: dmg / 40, initSP: 32, costSP: 51, dur: 40, atk, ni, dphS: dmg / Math.max(1, k) };
+      return { normalDPS, skillDPS: dmg / 40, initSP: SV(30, 32), costSP: SV(57, 51), dur: 40, atk, ni, dphS: dmg / Math.max(1, k) };
     },
     formula: ['面板 = 1307 × (1 + 攻击类盟约% + 弥漫莲香16%)',
-      '技能：40s、+180% 攻、每次攻击 +16%（最多 4 层）；萨尔贡按钮给 +300 攻速',
+      '技能：40s、攻击力 +150%/+180%、每次攻击再 +13%/+16%（最多 4 层），都与攻击类盟约同括号相加；萨尔贡按钮给 +300 攻速',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)，1 段/次攻击'] },
   { id: 'zy', name: '真言', color: '#a0e7e5', ownBreak: () => true,
     use: ['sargon', 'assault', 'precise', 'ling', 'she', 'arc'],
@@ -386,7 +389,7 @@ const OPS = [
       const ni = interval20(1.6, d.aspd, 3);
       // 只有真言自己打神经损伤：每次技能伤害的 20% 计入累计，领袖阈值 2000
       const perCast = SV(2.30, 2.75) * atk;
-      const neuroPerCast = 0.20 * perCast;
+      const neuroPerCast = SV(0.15, 0.20) * perCast;   // 神经损伤 15%（4级）/20%（7级）
       const castsToBurst = 2000 / neuroPerCast;
       const castSec = 3 * ni;                                  // 攻击回复：每 3 次攻击一次技能
       const burstSec = Math.max(10, castsToBurst * castSec);   // 爆条 10s 冷却下限
@@ -408,10 +411,10 @@ const OPS = [
       const atk = (VER['圣聆初雪'] ? VER['圣聆初雪'][s._ver ? 'elite' : 'init'].atk : 931) * (1 + d.atkBonus + SV(0.35, 0.70)); // 群山俯首 +35%/+70% 攻
       const si = interval20(2.0, d.aspd + 30, 3); // 技能 +30 攻速
       const hits = Math.floor(35 / si);
-      const mult = s._x.crowd ? 1.15 : 1.0;       // 阵术士：敌人越多最高 +15%
+      const mult = (s._ver && s._x.crowd) ? 1.15 : 1.0;   // Y 模组（精锐）：敌人越多最高 +15%
       const hit = applyRes(atk * SV(1.80, 2.10) * mult * d.dmgMult); // 210% 法伤（技能无视 10 法抗）
       // 阵术士：通常不攻击 → 真空期 0 输出；奥术 1 段/次
-      return { normalDPS: 0, skillDPS: (hit + arcExtra(1, atk)) * hits / 35, initSP: 35, costSP: 53, dur: 35, atk, nh: hits };
+      return { normalDPS: 0, skillDPS: (hit + arcExtra(1, atk)) * hits / 35, initSP: SV(30, 35), costSP: SV(56, 53), dur: 35, atk, nh: hits };
     },
     formula: ['面板 = 931 × (1 + 攻击类盟约% + 技能70%)；技能伤害 × 谢拉格增伤',
       '阵术士：非技能期不攻击（真空期 0）；技能 35s、+30 攻速、每次 210% 法伤、无视 10 法抗；敌人越多最高 +15%',
@@ -425,10 +428,10 @@ const OPS = [
       const ni = interval20(1.0, d.aspd + 8, 3); // 速射手：地面敌人 +8 攻速
       // 奥术：普攻 1 段/次；技能 3 连击 = 3 段/次
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
-      const sAtk = atk * (1 + SV(0.10, 0.15));   // 暴风：+10%（4级）/+15%（7级）
+      const sAtk = atk + (VER['空弦'] ? VER['空弦'][s._ver ? 'elite' : 'init'].atk : 569) * SV(0.10, 0.15);   // 暴风：+10%（4级）/+15%（7级），与盟约同括号
       const hit = applyDef(sAtk * d.dmgMult) * 3; // 3 连击，每击独立吃护甲
       const hits = Math.floor(20 / ni);
-      return { normalDPS, skillDPS: (hit + arcExtra(3, sAtk)) * hits / 20, initSP: 15, costSP: 34, dur: 20, atk, regen: 1 / ni, ni, nh: hits };
+      return { normalDPS, skillDPS: (hit + arcExtra(3, sAtk)) * hits / 20, initSP: 15, costSP: SV(37, 34), dur: 20, atk, regen: 1 / ni, ni, nh: hits };
     },
     formula: ['面板 = 562 × (1 + 攻击类盟约%)',
       '速射手：地面敌人 +8 攻速；技能（攻击回复）20s、+15% 攻、3 连击、2 目标；兰登战术 每 2.5s +1 技力',
@@ -439,7 +442,7 @@ const OPS = [
     extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atkP = (VER['塔露拉'] ? VER['塔露拉'][s._ver ? 'elite' : 'init'].atk : 914) * (1 + d.atkBonus);  // 常态面板
-      const atk = atkP * (1 + 1.20);   // 技能 +120%（只在技能期生效） // 技能 +120% 攻
+      const atk = (VER['塔露拉'] ? VER['塔露拉'][s._ver ? 'elite' : 'init'].atk : 914) * (1 + d.atkBonus + SV(1.08, 1.20));   // 技能 +108%/+120%，与攻击类盟约同括号（与公式一致）
       // 怒火：停手后每 0.5s +1 层（上限 6），法术/元素伤害 ×(1 + 15%×层数/6)
       // S3 全程停手，3s 后稳定 6 层；按 36s 时间加权取平均倍率（≈1.143）
       let rage = 0;
@@ -471,7 +474,7 @@ const OPS = [
       // 非技能期间不计伤害
       return { normalDPS: 0, skillDPS: total / 36 + tickDPS, initSP: 38, costSP: 45, dur: 36, atk: atkP };
     },
-    formula: ['面板 = 914 × (1 + 攻击类盟约% + 技能120%)',
+    formula: ['面板 = 914 × (1 + 攻击类盟约% + 技能 108%（4级）/120%（7级）)',
       '技能 36s：停手引导，每 2.67s 一波簇火；前 18s 普通、后 18s 过载（间隔缩短至 2s）',
       '同一波 3 个火球同时命中：1 个按 175% 结算，另外 2 个各 15%（175%×15%），每波独立；目标处于灼燃损伤爆发期间时改为元素伤害（真伤）',
       '怒火：停手后每 0.5s +1 层（上限 6 层），法术/元素伤害 ×(1 + 15%×层数/6)；S3 全程停手，36s 平均 ×1.143，簇火与足迹都吃',
@@ -492,7 +495,7 @@ const OPS = [
       // 技能：单元数 +2（S3，总3）/ +3（S2，总4），每个单元每次攻击吃满伤害上限
       const drones = (s3 ? 3 : 4) + 1;                          // 头狼：数量 +1（默认计入）
       const bonus = s3 ? SV(0.45, 0.60) : SV(0.60, 0.80);
-      const sAtk = atk * (1 + bonus);
+      const sAtk = atk + (VER['荒芜拉普兰德'] ? VER['荒芜拉普兰德'][s._ver ? 'elite' : 'init'].atk : 392) * bonus;   // 技能加攻与盟约同括号
       const dphS = applyRes(sAtk * cap * drones * d.dmgMult) + arcExtra(drones, sAtk);   // 一次攻击（全部单元）
       let skillDPS = dphS / ni;
       if (s3) skillDPS += applyRes(atk * 1.00 * d.dmgMult);      // S3：单元周围每秒 100% 法伤（不叠加）
@@ -525,7 +528,7 @@ const OPS = [
         return mainDmg + aft + boom + arcExtra(segs, a) + arcExtra((segs - 1) * 0.15, a);
       };
       const normalDPS = atkOf(atk, 1.0, 3) / ni;   // 普攻：3 段（100% + 2×50% 余震，模组）
-      const sAtk = atk * (1 + SV(0.16, 0.25));
+      const sAtk = atk + (VER['维什戴尔'] ? VER['维什戴尔'][s._ver ? 'elite' : 'init'].atk : 767) * 1.15 * SV(0.16, 0.25);   // 技能加攻与盟约同括号（好礼 ×1.15 为独立乘区）
       const half = Math.floor(12.5 / si);
       const hits = Math.floor(25 / si);
       const total = atkOf(sAtk, 1.0, 3) * half
@@ -544,7 +547,7 @@ const OPS = [
       const ni = interval20(1.6, d.aspd, 3);
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
       // 风雪连弩：180%×2 连击 + 裂云兽 180%（初始 SP 7 / 消耗 14）
-      const cast = applyDef(atk * SV(1.60, 1.80) * d.dmgMult) * 2 + applyDef(atk * 1.80 * d.dmgMult) + arcExtra(2, atk);   // 奥术：两连击各 1 段
+      const cast = applyDef(atk * SV(1.60, 1.80) * d.dmgMult) * 2 + applyDef(atk * SV(1.50, 1.80) * d.dmgMult) + arcExtra(2, atk);   // 裂云兽：精一 150%（初始）/精二 180%   // 奥术：两连击各 1 段
       const extra = cast;                               // 立即打出、不占攻击时间 ⇒ 整段技能伤害额外加上（不替换普攻）
       return { normalDPS, skillDPS: normalDPS, extra, initSP: 7, costSP: SV(20, 14), dur: 0, atk, regen: 1, ni };
     },
@@ -556,27 +559,29 @@ const OPS = [
     extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const allies = 3;                                 // 天赋：范围内每名友方 +5% 攻（默认 3 人）
-      let atk = 772 * (1 + d.atkBonus) * (1 + 0.05 * allies);
+      const b0 = VER['维娜·维多利亚'] ? VER['维娜·维多利亚'][s._ver ? 'elite' : 'init'].atk : 726;
+      let atk = b0 * (1 + d.atkBonus + 0.05 * allies);   // 天赋常驻加攻与攻击类盟约同括号（规则：攻击力区加算）
       // 6 维多利亚的装备加成由 calc() 统一处理（基础 +40% / 进阶 +80%）
       const ni = interval20(1.25, d.aspd, 3);
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
-      const sAtk = atk * (1 + SV(1.45, 1.60));          // S3：+145%（4级）/+160%（7级）
+      const sAtk = atk + b0 * SV(1.45, 1.60);           // S3：+145%（4级）/+160%（7级），与攻击类盟约同括号
       const si = interval20(1.00, d.aspd, 3);           // 间隔 -0.25
       const hits = Math.floor(25 / si);
-      const skillDPS = (sAtk * hits) / 25;              // 技能期间为真实伤害（不吃护甲/法抗）
-      return { normalDPS, skillDPS, initSP: 30, costSP: 60, dur: 25, atk, ni, nh: hits };
+      const skillDPS = (sAtk * d.dmgMult + arcExtra(1, sAtk)) * hits / 25;   // 技能期间为真实伤害：不吃护甲/法抗，吃增伤区；奥术每击 1 段
+      return { normalDPS, skillDPS, initSP: SV(25, 30), costSP: SV(65, 60), dur: 25, atk, ni, nh: hits };
     },
-    formula: ['面板 = 772 × (1 + 攻击类盟约%) × (1 + 5%×范围内友方数，默认 3 人)',
-      'S3「俱以我之名」：25s、+160% 攻、间隔 -0.25、伤害变真实（直接结算，不吃护甲/法抗）',
+    formula: ['面板 = 601（初始）/ 726（精锐）× (1 + 攻击类盟约% + 5%×范围内友方数，默认 3 人)',
+      'S3「俱以我之名」：25s、+145%（4级）/+160%（7级）攻、间隔 -0.25、伤害变真实（不吃护甲/法抗，吃增伤区）；技力 25/65（4级）、30/60（7级）',
       '天赋「诸王的叹息」：范围内每名友方 +5% 攻（精锐 2）；6 维多利亚需勾选并携带装备',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)'] },
   { id: 'oj', name: '奥尔佳', color: '#d4a017', use: ['us', 'ling', ...GEN, 'arc'],
     defaultOn: ['us'],
     overlap: true,
     auto: true,
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'ojfar', label: 'X 模组：Boss 不由奥尔佳阻挡（攻击力 ×1.3，仅精锐）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    defaultX: ['ojfar'],
     compute(s, d) {
-      const atk = (VER['奥尔佳'] ? VER['奥尔佳'][s._ver ? 'elite' : 'init'].atk : 563) * (1 + d.atkBonus);
+      const atk = (VER['奥尔佳'] ? VER['奥尔佳'][s._ver ? 'elite' : 'init'].atk : 563) * (1 + d.atkBonus) * (s._ver && s._x.ojfar ? 1.30 : 1);   // X 模组（精锐）：攻击自身未阻挡的敌人攻击力提升至 130%
       const ni = interval20(1.05, d.aspd, 3);
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
       // S1「交叉施压」（攻击回复，4 次攻击触发）：强化一击 = 2 段 125%（4级）/145%（7级）
@@ -584,7 +589,7 @@ const OPS = [
       const skillDPS = (applyDef(per * d.dmgMult) + arcExtra(2, atk)) / ni;
       return { normalDPS, skillDPS, initSP: 0, costSP: 4, dur: ni, atk, ni, nh: 1 };
     },
-    formula: ['面板 = 563（初始）/ 660（精锐）× (1 + 攻击类盟约%)',
+    formula: ['面板 = 563（初始）/ 660（精锐）× (1 + 攻击类盟约%) × X 模组 1.3（精锐，攻击未被自己阻挡的敌人）',
       'S1「交叉施压」（攻击回复）：每 4 次攻击强化一次，造成 2 段 125%（4级）/145%（7级）物理伤害',
       '（攻击回复：4 次攻击触发一次强化；迅捷满层时充能 1 次攻击即可再触发 → 连续强化击）',
       '天赋（获得时）给两件乌萨斯呼吸器，不参与 DPS 计算'] },
@@ -641,10 +646,10 @@ const OPS = [
       const hits = Math.floor(20 / si);
       // 攻击回复：技力按攻击次数累积（regen = 每秒攻击次数）
       return { normalDPS, skillDPS: (applyDef(sAtk * d.dmgMult) + arcExtra(1, sAtk)) * hits / 20,
-        initSP: SV(5, 10), costSP: SV(20, 17), dur: 20, atk: atkP, regen: 1 / ni, ni, nh: hits };
+        initSP: SV(5, 10), costSP: SV(21, 18), dur: 20, atk: atkP, regen: 1 / ni, ni, nh: hits };
     },
     formula: ['面板 = 760（初始）/ 903（精锐）× (1 + 天赋 60%/120% + 攻击类盟约%)',
-      'S1「大丑的愤怒」（攻击回复，20 点技力 ≈ 20 次攻击）：攻击间隔 −0.6（1.6→1.0s）、攻击力 +160%（4级）/+190%（7级），持续 20 秒',
+      'S1「大丑的愤怒」（攻击回复，技力 5/21（4级）、10/18（7级），1 次攻击 1 点）：攻击间隔 −0.6（1.6→1.0s）、攻击力 +160%（4级）/+190%（7级），持续 20 秒',
       '协防干员：普通 120% 伤害，精锐 140%（上方勾选框控制）',
       '装备栏：普通 4 个、精锐 6 个'] },
 
@@ -1118,23 +1123,27 @@ function calc(op) {
     r.skillDPS += dot;                          // 只技能期输出（解放者/阵术士/停手）只加技能期
   }
   // ===== 6 盟约（转职后任意干员都可勾选） =====
-  const _iv = interval20(BASE_IV[op.id] || 1.2, d.aspd, 3);
+  // 每次攻击附带的全局项：普攻期按普攻间隔、技能期按技能期平均每次攻击的时间；没有普攻的干员普攻期不加
+  const _vName = op.name === '火陈' ? '赤刃明霄陈' : op.name;
+  const _iv = r.ni || interval20((VER[_vName] && VER[_vName].elite.iv) || BASE_IV[op.id] || 1.2, d.aspd, 3);
+  const _ivS = (r.dur > 0 && r.nh > 0) ? r.dur / r.nh : _iv;
+  const _hasN = r.normalDPS > 0;
   if (st.x.sira6 && st.on.sira) {              // 6 叙拉古：异常每秒真伤
     const v = 1400 + 12 * st.L.sira;                     // 裁度：异常每秒真伤
-    const hide = 0.03 * (5000 + 50 * st.L.sira) / _iv;   // 六人：隐匿期间攻击 3% 概率 (5000+50×层) 真伤
-    r.normalDPS += v + hide; r.skillDPS += v + hide;
+    const hide = 0.03 * (5000 + 50 * st.L.sira);         // 六人：隐匿期间攻击 3% 概率 (5000+50×层) 真伤（每次攻击）
+    r.normalDPS += v + (_hasN ? hide / _iv : 0); r.skillDPS += v + hide / _ivS;
   }
   if (st.x.kaz6 && st.on.kaz && r.atk) {       // 6 卡西米尔：攻击附带 65% 真伤
-    const add = 0.55 * r.atk * d.dmgMult / _iv;
-    r.normalDPS += add; r.skillDPS += add;
+    const add = 0.55 * r.atk * d.dmgMult;
+    if (_hasN) r.normalDPS += add / _iv; r.skillDPS += add / _ivS;
   }
   // 6 维多利亚的装备加成已并入 derive() 的 atkBonus（与精准/乌萨斯同乘区）
   // 装备：每次造成伤害额外 N 次攻击力 M% 法术伤害（骨刺刀）
   // 骨刺刀已在 arcExtra 内按段数计入
   // 装备：叠满后概率追击（攻击力 100% 范围物理伤害）
   if (derive.eqProc && r.atk) {
-    const add = derive.eqProc.p * derive.eqProc.mult * r.atk * d.dmgMult / _iv;
-    r.normalDPS += add; r.skillDPS += add;
+    const add = derive.eqProc.p * derive.eqProc.mult * r.atk * d.dmgMult;
+    if (_hasN) r.normalDPS += add / _iv; r.skillDPS += add / _ivS;
   }
   // 装备技力回复
   if (derive.eqRegen) { r.regen = (r.regen || 1) + derive.eqRegen; }
