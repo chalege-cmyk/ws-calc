@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.84</title>
+<title>卫戍协议 DPS 计算器 v1.86</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -47,9 +47,9 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.84</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.84</span></h1>
-  <div class="sub">16 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
+  <small>ARKNIGHTS / 卫戍协议 · v1.86</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.86</span></h1>
+  <div class="sub">28 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
 </header>
 
 <div class="glob">
@@ -60,6 +60,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label class="toggle"><input type="checkbox" id="a3"> 3奥术</label>
   <label class="toggle"><input type="checkbox" id="j2"> 2绝技（攻+30%）</label>
   <label class="toggle"><input type="checkbox" id="j5"> 5绝技（技力−30%）</label>
+  <label class="toggle" title="寒风每 25 秒给全场寒冷 20+0.1×层 秒；首领免疫冻结但不免疫寒冷"><input type="checkbox" id="k6"> 6谢拉格（寒风）</label>
   <label class="toggle"><input type="checkbox" id="a50"> 突袭≥50 层（全队攻速+50）</label>
   <label class="toggle"><input type="checkbox" id="synclayers" checked> 层数一致化</label>
   <label class="toggle"><input type="checkbox" id="cmode"> 对照模式（勾选显示变化%）</label>
@@ -95,7 +96,10 @@ function applyRes(dmg) {
 let _resCut = 0;   // 临时减抗（灼燃爆条 -20 等）
 let _ign = 0;
 let _physZero = false;   // 只统计法术部分（灼燃损伤累积用）：物理伤害一律记 0      // 装备给的百分比无视防御/法抗（终极维式重锤：电流 30%）；derive 里设置
+let _trueM = 0;   // 天马之耀：每段伤害额外 攻击力 × _trueM 真实伤害
 let _boneM = 0;   // 骨刺刀：每段伤害额外附加 攻击力 x _boneM
+let _sheCold = 0;                                // 谢拉格：首领处于寒冷的时间占比（derive 里按 6 谢拉格 / 不融冰设置）
+let _dagAdd = {};                                // 炎国短刀：按开技能次数折算的 120 秒平均攻击力加成（calc 里两遍算）
 let _dmgM = 1;                                   // 当前页的「增伤乘区」（狙击镜/维多利亚/谢拉格…）
 let _arcR = 0;                                   // 每段奥术附伤倍率，update() 时按本页勾选刷新
 let _arcL = 0;                                   // 当前页奥术层数（3奥术减法抗用）
@@ -105,7 +109,12 @@ function arcExtra(segs, atk) {                    // segs 段，每段附加「�
   let v = 0;
   if (_arcR > 0) v += applyRes(atk * segs * _arcR * _dmgM);
   if (_boneM > 0) v += applyRes(atk * segs * _boneM * _dmgM);   // 骨刺刀
+  if (_trueM > 0 && !_physZero) v += atk * segs * _trueM * _dmgM;   // 天马之耀：每次造成伤害额外 30% 攻击力真伤
   return v;
+}
+function arcOnly(segs, atk) {                     // 持续伤害的每跳：只触发奥术，不触发骨刺刀/天马之耀（官方代码实测：蓝毒中毒带不带骨刀一样）
+  if (!(segs > 0) || !(_arcR > 0)) return 0;
+  return applyRes(atk * segs * _arcR * _dmgM);
 }
 function interval20(baseSec, aspd, minF) {
   const s = Math.min(600, 100 + aspd) / 100;
@@ -142,7 +151,7 @@ const COV = {
   yan:    { label: '炎', atk: l => 0.23 + 0.009 * l },
   ling:   { label: '灵巧', aspd: l => 10 + l },
   vic:    { label: '维多利亚', mult: l => 1.25 + 0.008 * l },
-  she:    { label: '谢拉格', mult: l => 1.35 + 0.01 * l },
+  she:    { label: '谢拉格', mult: l => 1.25 + _sheCold * (0.10 + 0.01 * l) },   // v1.86：目标寒冷/冻结 ×(1.35+1%×层)，否则 ×1.25（官方 buff 模板）；_sheCold = 寒冷覆盖率
   swift:  { label: '迅捷' },
   bq:     { label: '不屈' },   // 盟约效果不影响输出；只用它的层数（斥罪作战特质）
   fang:   { label: '协防干员' },   // 效果在 derive 里按精锐判定（120%/140%）
@@ -153,8 +162,9 @@ const GEN = ['assault', 'precise', 'yan', 'ling', 'vic', 'she']; // 通用可勾
 
 // 每次攻击的伤害段数 [普通, 技能]：骨刺刀等「每次造成伤害」类装备按段数结算
 const SEGS = { b: [1, 2], c: [1, 3], kx: [1, 3], ws: [1, 3], ll: [1, 4] };
-const MELEE_OPS = ['玛恩纳','火陈','赤刃明霄陈','仇白','佩佩','贝洛内','维娜·维多利亚','塔露拉'];
-const EQUIPS = [{"name":"维式重锤","tier":"Ⅰ","base":{"atk":0.15},"adv":{"atk":0.25},"desc":"【基础】攻击力+15%【进阶】攻击力+25%"},{"name":"源石溶剂","tier":"Ⅰ","base":{"atk":0.4},"adv":{"atk":0.6},"desc":"【基础】携带者每秒流失60点生命值，攻击力+40%【进阶】携带者每秒流失60点生命值，攻击力+60%"},{"name":"雪祀之衣","tier":"Ⅰ","base":{},"adv":{},"desc":"【基础】生命上限+15%，使携带者更不容易受到攻击且阻挡数-1【进阶】生命上限+25%，使携带者更不容易受到攻击且阻挡数-1"},{"name":"战栗维式重锤","tier":"Ⅱ","base":{"atk":0.2},"adv":{"atk":0.35},"desc":"【基础】攻击力+20%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒【进阶】攻击力+35%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒"},{"name":"萨尔贡浓茶","tier":"Ⅱ","base":{"regen":0.15},"adv":{"regen":0.25},"desc":"【基础】技力自然回复速度+0.15/秒【进阶】技力自然回复速度+0.25/秒"},{"name":"聚合急救箱","tier":"Ⅱ","base":{},"adv":{},"desc":"【基础】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其35%最大生命值【进阶】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其50%最大生命值"},{"name":"灵巧涡轮手套","tier":"Ⅱ","base":{"aspd":2},"adv":{"aspd":3},"desc":"【基础】部署后每秒攻击速度+2（最多叠加20次），受到伤害时失去该效果【进阶】部署后每秒攻击速度+3（最多叠加20次），受到伤害时失去该效果"},{"name":"叙拉古正装","tier":"Ⅲ","base":{"aspd":15},"adv":{"aspd":25},"desc":"【基础】攻击速度+15，携带者部署方向左右两侧的我方干员攻击速度+10【进阶】攻击速度+25，携带者部署方向左右两侧的我方干员攻击速度+15"},{"name":"精准狙击镜","tier":"Ⅲ","base":{"far":{"dist":3,"mult":0.3}},"adv":{"far":{"dist":3,"mult":0.5}},"desc":"【基础】攻击距离自身3格及以上的目标时，伤害提高30%【进阶】攻击距离自身3格及以上的目标时，伤害提高50%"},{"name":"炎国短刀","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】每开启一次技能，获得5%的攻击力加成（最多叠加10次）【进阶】每开启一次技能，获得8%的攻击力加成（最多叠加10次）"},{"name":"迅捷作战粮","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】部署时，获得3点技力；每有一个同盟约的其他干员，额外获得3点技力【进阶】部署时，获得6点技力；每有一个同盟约的其他干员，额外获得6点技力"},{"name":"阿戈尔重刃","tier":"Ⅲ","base":{"atk":0.4},"adv":{"atk":0.6},"desc":"【基础】攻击力+40%，攻击速度-10【进阶】攻击力+60%，攻击速度-10"},{"name":"奥术法阵","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】法术抗性+20，攻击使目标失去特殊能力5秒【进阶】法术抗性+30，攻击使目标失去特殊能力5秒"},{"name":"坚固维式重锤","tier":"Ⅲ","base":{"atk":0.25},"adv":{"atk":0.45},"desc":"【基础】攻击力+25%；首次受到致命伤害时生命值不低于1，持续8秒【进阶】攻击力+45%；首次受到致命伤害时生命值不低于1，持续8秒"},{"name":"加速维式重锤","tier":"Ⅲ","base":{"atk":0.25,"aspd":30},"adv":{"atk":0.45,"aspd":30},"desc":"【基础】攻击力+25%；攻击速度+30【进阶】攻击力+45%；攻击速度+30"},{"name":"突袭手雷","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】每次部署后的10秒内，攻击时使目标晕眩2秒【进阶】每次部署后的15秒内，攻击时使目标晕眩2秒"},{"name":"乌萨斯呼吸器","tier":"Ⅲ","base":{"atk":0.2},"adv":{"atk":0.3},"desc":"【基础】阻挡数+1，攻击力+20%，每次再部署时上述加成效果叠加（最多叠加2次）【进阶】阻挡数+1，攻击力+30%，每次再部署时上述加成效果叠加（最多叠加3次）"},{"name":"多功能补剂","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】携带者每次造成伤害时，自身所属已激活盟约临时层数+1（每场战斗最多叠加12层）【进阶】携带者每次造成伤害时，自身所属已激活盟约临时层数+2（每场战斗最多叠加24层）"},{"name":"伊比利亚骨刺刀","tier":"Ⅲ","base":{"bone":{"times":1,"mult":0.25}},"adv":{"bone":{"times":2,"mult":0.25}},"desc":"【基础】携带者每次造成伤害时，额外造成1次相当于自身攻击力25%的法术伤害【进阶】携带者每次造成伤害时，额外造成2次相当于自身攻击力25%的法术伤害"},{"name":"蜂鸣器","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】更容易受到攻击，生命上限+40%【进阶】更容易受到攻击，生命上限+60%"},{"name":"伪装服","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】首次受到伤害后获得隐匿，持续15秒【进阶】首次受到伤害后获得隐匿，持续25秒"},{"name":"卡西米尔竞技旗","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】部署后15秒内造成的伤害提升至135%，随后逐渐衰减【进阶】部署后15秒内造成的伤害提升至160%，随后逐渐衰减"},{"name":"灼燃维式重锤","tier":"Ⅳ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成法术伤害时附带相当于10%伤害的灼燃损伤【进阶】攻击力+50%；造成法术伤害时附带相当于10%伤害的灼燃损伤"},{"name":"护盾无人机","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】治疗时有10%概率使目标获得1层护盾（最多1层）【进阶】治疗时有15%概率使目标获得1层护盾（最多1层）"},{"name":"莱塔尼亚小鼓","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者攻击范围内每次有单位被击倒时回复2技力【进阶】携带者攻击范围内每次有单位被击倒时回复4技力"},{"name":"谢拉格不融冰","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】造成伤害时有12%概率对目标施加1.5秒的寒冷【进阶】造成伤害时有20%概率对目标施加1.5秒的寒冷"},{"name":"可靠怀表","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者技能开启所需技力-20%，但技能期间攻击速度-25%【进阶】携带者技能开启所需技力-40%，但技能期间攻击速度-25%"},{"name":"驱逐者警棍","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】携带者对受到晕眩、冻结、恐惧等异常效果影响的敌人造成的伤害提升30%，若与“驱逐者瓦斯”同时持有则组合为“驱逐者防暴装备”"},{"name":"动能单手弩","tier":"Ⅳ","base":{"roll":{"p":0.3,"mult":1.3}},"adv":{"roll":{"p":0.3,"mult":1.3}},"desc":"【基础&进阶】造成伤害时有30%概率使该次攻击力提升至130%；若与“动能加速器”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之喙","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】每次造成伤害时回复相当于造成伤害5%的生命值；若与“汲取者之心”同时持有则组合为“汲取者之镰”"},{"name":"双模机械臂","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害【进阶】攻击力+50%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害"},{"name":"电流维式重锤","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性【进阶】攻击力+50%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性"},{"name":"佣兵名牌","tier":"Ⅴ","base":{"atk":0.06},"adv":{"atk":0.12},"desc":"【基础】每有一种激活的盟约，使携带者攻击力+6%、生命上限+6%（最多叠加8次）【进阶】每有一种激活的盟约，使携带者攻击力+12%、生命上限+12%（最多叠加8次）"},{"name":"瓶装烈性反应","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础】携带者对处于元素爆发状态的敌人造成的伤害额外增加30%【进阶】携带者对处于元素爆发状态的敌人造成的伤害额外增加50%"},{"name":"驱逐者瓦斯","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，若与“驱逐者警棍”同时持有则组合为“驱逐者防暴装备”"},{"name":"天马之枪","tier":"Ⅵ","base":{"atk":0.5},"adv":{"atk":0.5},"desc":"【基础&进阶】攻击力+50%，若与“天马之盔”同时持有则组合为“天马之耀”"},{"name":"动能加速器","tier":"Ⅵ","base":{"stack":{"per":2,"max":60}},"adv":{"stack":{"per":2,"max":60}},"desc":"【基础&进阶】每次攻击或治疗时攻击速度+2（最高60层）；若与“动能单手弩”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之心","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0）；若与“汲取者之喙”同时持有则组合为“汲取者之镰”"},{"name":"终极维式重锤","tier":"Ⅵ","base":{"atk":1.0,"aspd":30,"ign":0.3,"burn":0.1},"adv":{"atk":1.0,"aspd":30,"ign":0.3,"burn":0.1},"desc":"【基础&进阶】携带者获得当前场上所有维式重锤特殊效果，且每有一种带有特殊效果的维式重锤自身攻击力额外+20%（计算器按 5 种全有：攻击力 +100%、加速攻速 +30、电流无视 30% 防御/法抗按常驻；灼燃按 PRTS 元素规则计算爆条；战栗/坚固不影响单体输出）"},{"name":"动能轰击弩","tier":"Ⅵ","base":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"adv":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"desc":"【基础&进阶】造成伤害时有30%概率使攻击力提升至130%；每次攻击后攻击速度+2（最高60层），攻击速度叠加达到上限后每次攻击时有30%概率对攻击范围内随机敌人造成自身攻击力100%的范围物理伤害"},{"name":"汲取者之镰","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0），每次造成伤害时回复相当于造成伤害5%的生命值；携带者处于技能期间时上述效果翻倍且自身无法被治疗"},{"name":"驱逐者防暴装备","tier":"Ⅵ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，且对受这类异常状态影响的敌人造成伤害提升30%；携带者处于技能期间时，每次施加这类异常状态时有50%概率将其传递给附近另一名敌人"},{"name":"天马之耀","tier":"Ⅵ","base":{"atk":0.5},"adv":{"atk":0.5},"desc":"【基础&进阶】生命上限+60%，每秒恢复8%最大生命值；攻击力+50%，造成伤害时额外造成攻击力30%真实伤害"}];
+const GLOVE_MELEE = ['玛恩纳','火陈','赤刃明霄陈','仇白','佩佩','贝洛内','维娜·维多利亚','塔露拉','暴躁铁皮','锏','斥罪','丰川祥子','奥尔佳'];   // 涡轮手套按会挨打处理的近战
+const MELEE_OPS = ['玛恩纳','火陈','赤刃明霄陈','仇白','佩佩','贝洛内','维娜·维多利亚','塔露拉','暴躁铁皮'];
+const EQUIPS = [{"name":"维式重锤","tier":"Ⅰ","base":{"atk":0.15},"adv":{"atk":0.25},"desc":"【基础】攻击力+15%【进阶】攻击力+25%"},{"name":"源石溶剂","tier":"Ⅰ","base":{"atk":0.4},"adv":{"atk":0.6},"desc":"【基础】携带者每秒流失60点生命值，攻击力+40%【进阶】携带者每秒流失60点生命值，攻击力+60%"},{"name":"雪祀之衣","tier":"Ⅰ","base":{},"adv":{},"desc":"【基础】生命上限+15%，使携带者更不容易受到攻击且阻挡数-1【进阶】生命上限+25%，使携带者更不容易受到攻击且阻挡数-1"},{"name":"战栗维式重锤","tier":"Ⅱ","base":{"atk":0.2},"adv":{"atk":0.35},"desc":"【基础】攻击力+20%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒【进阶】攻击力+35%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒"},{"name":"萨尔贡浓茶","tier":"Ⅱ","base":{"regen":0.15},"adv":{"regen":0.25},"desc":"【基础】技力自然回复速度+0.15/秒【进阶】技力自然回复速度+0.25/秒"},{"name":"聚合急救箱","tier":"Ⅱ","base":{},"adv":{},"desc":"【基础】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其35%最大生命值【进阶】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其50%最大生命值"},{"name":"灵巧涡轮手套","tier":"Ⅱ","base":{"aspd":36.8,"ranged":true},"adv":{"aspd":55.2,"ranged":true},"desc":"【基础】部署后每秒攻击速度+2（最多叠加20次），受到伤害时失去该效果【进阶】部署后每秒攻击速度+3（最多叠加20次），受到伤害时失去该效果（计算器：受击即整场失效；远程按 120 秒平均约满层 92% 即 +36.8/+55.2，近战按 0）"},{"name":"叙拉古正装","tier":"Ⅲ","base":{"aspd":15},"adv":{"aspd":25},"desc":"【基础】攻击速度+15，携带者部署方向左右两侧的我方干员攻击速度+10【进阶】攻击速度+25，携带者部署方向左右两侧的我方干员攻击速度+15"},{"name":"精准狙击镜","tier":"Ⅲ","base":{"far":{"dist":3,"mult":0.3}},"adv":{"far":{"dist":3,"mult":0.5}},"desc":"【基础】攻击距离自身3格及以上的目标时，伤害提高30%【进阶】攻击距离自身3格及以上的目标时，伤害提高50%"},{"name":"炎国短刀","tier":"Ⅲ","base":{"dagger":0.05},"adv":{"dagger":0.08},"desc":"【基础】每开启一次技能，获得5%的攻击力加成（最多叠加10次）【进阶】每开启一次技能，获得8%的攻击力加成（最多叠加10次）（计算器：按技能循环算 120 秒内开技能次数，取攻击力加成的时间平均，与盟约同括号）"},{"name":"迅捷作战粮","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】部署时，获得3点技力；每有一个同盟约的其他干员，额外获得3点技力【进阶】部署时，获得6点技力；每有一个同盟约的其他干员，额外获得6点技力"},{"name":"阿戈尔重刃","tier":"Ⅲ","base":{"atk":0.4,"aspd":-10},"adv":{"atk":0.6,"aspd":-10},"desc":"【基础】攻击力+40%，攻击速度-10【进阶】攻击力+60%，攻击速度-10（计算器：攻击速度 −10 已计入）"},{"name":"奥术法阵","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】法术抗性+20，攻击使目标失去特殊能力5秒【进阶】法术抗性+30，攻击使目标失去特殊能力5秒"},{"name":"坚固维式重锤","tier":"Ⅲ","base":{"atk":0.25},"adv":{"atk":0.45},"desc":"【基础】攻击力+25%；首次受到致命伤害时生命值不低于1，持续8秒【进阶】攻击力+45%；首次受到致命伤害时生命值不低于1，持续8秒"},{"name":"加速维式重锤","tier":"Ⅲ","base":{"atk":0.25,"aspd":30},"adv":{"atk":0.45,"aspd":30},"desc":"【基础】攻击力+25%；攻击速度+30【进阶】攻击力+45%；攻击速度+30"},{"name":"突袭手雷","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】每次部署后的10秒内，攻击时使目标晕眩2秒【进阶】每次部署后的15秒内，攻击时使目标晕眩2秒"},{"name":"乌萨斯呼吸器","tier":"Ⅲ","base":{"atk":0.2},"adv":{"atk":0.3},"desc":"【基础】阻挡数+1，攻击力+20%，每次再部署时上述加成效果叠加（最多叠加2次）【进阶】阻挡数+1，攻击力+30%，每次再部署时上述加成效果叠加（最多叠加3次）"},{"name":"多功能补剂","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】携带者每次造成伤害时，自身所属已激活盟约临时层数+1（每场战斗最多叠加12层）【进阶】携带者每次造成伤害时，自身所属已激活盟约临时层数+2（每场战斗最多叠加24层）"},{"name":"伊比利亚骨刺刀","tier":"Ⅲ","base":{"bone":{"times":1,"mult":0.25}},"adv":{"bone":{"times":2,"mult":0.25}},"desc":"【基础】携带者每次造成伤害时，额外造成1次相当于自身攻击力25%的法术伤害【进阶】携带者每次造成伤害时，额外造成2次相当于自身攻击力25%的法术伤害"},{"name":"蜂鸣器","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】更容易受到攻击，生命上限+40%【进阶】更容易受到攻击，生命上限+60%"},{"name":"伪装服","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】首次受到伤害后获得隐匿，持续15秒【进阶】首次受到伤害后获得隐匿，持续25秒"},{"name":"卡西米尔竞技旗","tier":"Ⅳ","base":{"scale":1.049},"adv":{"scale":1.084},"desc":"【基础】部署后15秒内造成的伤害提升至135%，随后逐渐衰减【进阶】部署后15秒内造成的伤害提升至160%，随后逐渐衰减（计算器：按 120 秒平均 ×1.049/×1.084，与其他增伤相乘）"},{"name":"灼燃维式重锤","tier":"Ⅳ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成法术伤害时附带相当于10%伤害的灼燃损伤【进阶】攻击力+50%；造成法术伤害时附带相当于10%伤害的灼燃损伤"},{"name":"护盾无人机","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】治疗时有10%概率使目标获得1层护盾（最多1层）【进阶】治疗时有15%概率使目标获得1层护盾（最多1层）"},{"name":"莱塔尼亚小鼓","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者攻击范围内每次有单位被击倒时回复2技力【进阶】携带者攻击范围内每次有单位被击倒时回复4技力"},{"name":"谢拉格不融冰","tier":"Ⅳ","base":{"cold":0.32},"adv":{"cold":0.49},"desc":"【基础】造成伤害时有12%概率对目标施加1.5秒的寒冷【进阶】造成伤害时有20%概率对目标施加1.5秒的寒冷（计算器：没开 6 谢拉格时，谢拉格增伤按寒冷覆盖 32%/49% 估算）"},{"name":"可靠怀表","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者技能开启所需技力-20%，但技能期间攻击速度-25%【进阶】携带者技能开启所需技力-40%，但技能期间攻击速度-25%"},{"name":"驱逐者警棍","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】携带者对受到晕眩、冻结、恐惧等异常效果影响的敌人造成的伤害提升30%，若与“驱逐者瓦斯”同时持有则组合为“驱逐者防暴装备”"},{"name":"动能单手弩","tier":"Ⅳ","base":{"roll":{"p":0.3,"mult":1.3}},"adv":{"roll":{"p":0.3,"mult":1.3}},"desc":"【基础&进阶】造成伤害时有30%概率使该次攻击力提升至130%；若与“动能加速器”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之喙","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】每次造成伤害时回复相当于造成伤害5%的生命值；若与“汲取者之心”同时持有则组合为“汲取者之镰”"},{"name":"双模机械臂","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害【进阶】攻击力+50%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害"},{"name":"电流维式重锤","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性【进阶】攻击力+50%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性"},{"name":"佣兵名牌","tier":"Ⅴ","base":{"bondAtk":0.06},"adv":{"bondAtk":0.12},"desc":"【基础】每有一种激活的盟约，使携带者攻击力+6%、生命上限+6%（最多叠加8次）【进阶】每有一种激活的盟约，使携带者攻击力+12%、生命上限+12%（最多叠加8次）（计算器：按本页勾选的盟约种类数计，最多 8）"},{"name":"瓶装烈性反应","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础】携带者对处于元素爆发状态的敌人造成的伤害额外增加30%【进阶】携带者对处于元素爆发状态的敌人造成的伤害额外增加50%"},{"name":"驱逐者瓦斯","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，若与“驱逐者警棍”同时持有则组合为“驱逐者防暴装备”"},{"name":"天马之枪","tier":"Ⅵ","base":{"atk":0.5},"adv":{"atk":0.5},"desc":"【基础&进阶】攻击力+50%，若与“天马之盔”同时持有则组合为“天马之耀”"},{"name":"动能加速器","tier":"Ⅵ","base":{"stack":{"per":2,"max":60}},"adv":{"stack":{"per":2,"max":60}},"desc":"【基础&进阶】每次攻击或治疗时攻击速度+2（最高60层）；若与“动能单手弩”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之心","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0）；若与“汲取者之喙”同时持有则组合为“汲取者之镰”"},{"name":"终极维式重锤","tier":"Ⅵ","base":{"atk":1.0,"aspd":30,"ign":0.3,"burn":0.1},"adv":{"atk":1.0,"aspd":30,"ign":0.3,"burn":0.1},"desc":"【基础&进阶】携带者获得当前场上所有维式重锤特殊效果，且每有一种带有特殊效果的维式重锤自身攻击力额外+20%（计算器按 5 种全有：攻击力 +100%、加速攻速 +30、电流无视 30% 防御/法抗按常驻；灼燃按 PRTS 元素规则计算爆条；战栗/坚固不影响单体输出）"},{"name":"动能轰击弩","tier":"Ⅵ","base":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"adv":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"desc":"【基础&进阶】造成伤害时有30%概率使攻击力提升至130%；每次攻击后攻击速度+2（最高60层），攻击速度叠加达到上限后每次攻击时有30%概率对攻击范围内随机敌人造成自身攻击力100%的范围物理伤害"},{"name":"汲取者之镰","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0），每次造成伤害时回复相当于造成伤害5%的生命值；携带者处于技能期间时上述效果翻倍且自身无法被治疗"},{"name":"驱逐者防暴装备","tier":"Ⅵ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，且对受这类异常状态影响的敌人造成伤害提升30%；携带者处于技能期间时，每次施加这类异常状态时有50%概率将其传递给附近另一名敌人"},{"name":"天马之耀","tier":"Ⅵ","base":{"atk":0.5,"trueHit":0.3},"adv":{"atk":0.5,"trueHit":0.3},"desc":"【基础&进阶】生命上限+60%，每秒恢复8%最大生命值；攻击力+50%，造成伤害时额外造成攻击力30%真实伤害"}];
 
 const VER = {"仇白":{"init":{"atk":639,"iv":1.3},"elite":{"atk":778,"iv":1.3}},"烛煌":{"init":{"atk":612,"iv":1.6},"elite":{"atk":779,"iv":1.6}},"佩佩":{"init":{"atk":1083,"iv":1.8},"elite":{"atk":1307,"iv":1.8}},"真言":{"init":{"atk":641,"iv":1.6},"elite":{"atk":818,"iv":1.6}},"雪猎":{"init":{"atk":831,"iv":1.6},"elite":{"atk":1013,"iv":1.6}},"圣聆初雪":{"init":{"atk":790,"iv":2.0},"elite":{"atk":931,"iv":2.0}},"浊心斯卡蒂":{"init":{"atk":441,"iv":1.3},"elite":{"atk":522,"iv":1.3}},"贝洛内":{"init":{"atk":490,"iv":0.78},"elite":{"atk":616,"iv":0.78}},"荒芜拉普兰德":{"init":{"atk":316,"iv":1.3},"elite":{"atk":392,"iv":1.3}},"玛恩纳":{"init":{"atk":331,"iv":1.2},"elite":{"atk":390,"iv":1.2}},"维伊":{"init":{"atk":1142,"iv":3},"elite":{"atk":1405,"iv":3}},"塔露拉":{"init":{"atk":817,"iv":1.2},"elite":{"atk":914,"iv":1.2}},"蓝毒":{"init":{"atk":460,"iv":1},"elite":{"atk":576,"iv":1}},"艾雅法拉":{"init":{"atk":588,"iv":1.6},"elite":{"atk":713,"iv":1.6}},"空弦":{"init":{"atk":470,"iv":1.0},"elite":{"atk":562,"iv":1.0}},"逻各斯":{"init":{"atk":641,"iv":1.6},"elite":{"atk":791,"iv":1.6}},"维什戴尔":{"init":{"atk":641,"iv":2.1},"elite":{"atk":767,"iv":2.1}},"维娜·维多利亚":{"init":{"atk":601,"iv":1.25},"elite":{"atk":726,"iv":1.25}},"奥尔佳":{"init":{"atk":563,"iv":1.05},"elite":{"atk":660,"iv":1.05}},"黑键":{"init":{"atk":1247,"iv":3.0},"elite":{"atk":1525,"iv":3.0}},"鸿雪":{"init":{"atk":741,"iv":1.6},"elite":{"atk":977,"iv":1.6}},"暴躁铁皮":{"init":{"atk":716,"iv":1.6},"elite":{"atk":851,"iv":1.6}},"赤刃明霄陈":{"init":{"atk":596,"iv":1.25},"elite":{"atk":723,"iv":1.25}},"锏":{"init":{"atk":545,"iv":1.3},"elite":{"atk":735,"iv":1.3}},"莫菲丝":{"init":{"atk":624,"iv":1.6},"elite":{"atk":747,"iv":1.6}},"丰川祥子":{"init":{"atk":646,"iv":1.3},"elite":{"atk":815,"iv":1.3}},"蕾缪安":{"init":{"atk":1082,"iv":2.7},"elite":{"atk":1373,"iv":2.7}},"霍尔海雅":{"init":{"atk":578,"iv":1.6},"elite":{"atk":701,"iv":1.6}},"斥罪":{"init":{"atk":751,"iv":1.6},"elite":{"atk":931,"iv":1.6}}};
 
@@ -162,7 +172,7 @@ const VER = {"仇白":{"init":{"atk":639,"iv":1.3},"elite":{"atk":778,"iv":1.3}}
 const OPS = [
   { id: 'm', name: '玛恩纳', color: '#77dcc6', use: ['kaz', ...GEN, 'sira', 'arc'],
     defaultOn: ['kaz'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const tri = !!s._ver; // 精锐才有三连（初始按 4 级）
       const kz = (s._on && s._on.kaz) ? s.kaz : 0;
@@ -181,7 +191,7 @@ const OPS = [
   { id: 'b', name: '蓝毒', color: '#b48cff', use: ['iberia', ...GEN, 'arc'],
     defaultOn: ['iberia'],
     auto: true,   // 蓝毒/仇白/真言：攻击回复、自动触发，不受 2.2s 限制
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const ib = (s._on && s._on.iberia) ? s.iberia : 0;
       // 作战能力（本干员专属）：伊比利亚每层 +1% 攻击力
@@ -189,17 +199,17 @@ const OPS = [
       const dot = SV(30, 75); // 天赋中毒：精一 30/s（初始）、精二 75/s（精锐）；伊比利亚的持续伤害由通用逻辑统一附加
       const ni = interval20(1.0, d.aspd + (s._ver ? 8 : 0), 3);   // Y 模组（精锐）：范围内有地面敌人攻速 +8
       // 奥术：直伤 1 段/次 + 毒 DoT 整条每秒 1 段（不随层数/6伊增加段数）
-      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni + dot + arcExtra(1, atk);
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni + dot + arcOnly(1, atk);
       // 二重射击（攻击回复，每 3 次攻击触发）：额外 155% 物理
       const extra = applyDef(atk * SV(1.40, 1.55) * d.dmgMult);
-      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 3, dur: 0, atk, regen: 1 / ni, ni, dphN: applyDef(atk * d.dmgMult) + arcExtra(1, atk) };
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 3, dur: 0, atk, regen: 1 / ni, ni, dphN: applyDef(atk * d.dmgMult) + arcExtra(1, atk), atkRec: true };
     },
     formula: ['面板 = 576 × (1 + 攻击类盟约% + 作战能力：伊比利亚每层 +1%)',
       '直伤：每 3 次攻击附加 155%；伊比利亚（需勾选，任意干员通用）：每秒受 层数×(11%+0.06%/层)×攻击力 的持续法术伤害（最多 10 层，按攻击间隔折算；6伊 ×2）+ 神经毒素 75/s（默认常开）',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；直伤 1 段 + 毒 DoT 每秒 1 段（不随层数增加）'] },
   { id: 'x', name: '艾雅法拉', color: '#ffb079', use: ['ley', 'arc', ...GEN],
     defaultOn: ['ley'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const arcL = (s._on && s._on.arc) ? s.arc : 0;
       const leyL = (s._on && s._on.ley) ? s.ley : 0;
@@ -219,13 +229,13 @@ const OPS = [
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)，普攻 1 段、火山 1 段；技力回复 1 + 0.02×(莱塔尼亚+奥术)/秒'] },
   { id: 'v', name: '维伊', color: '#ff7b9c', use: ['us', ...GEN, 'sira', 'arc'],
     defaultOn: ['us'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atkBase = (VER['维伊'] ? VER['维伊'][s._ver ? 'elite' : 'init'].atk : 1405) * (1 + d.atkBonus + 0.10);
       const usL = (s._on && s._on.us) ? s.us : 0;   // 作战能力：乌萨斯每层 +1 攻速
       const dot = 540; // 战争技艺 DoT 默认常开（90/s × 6 层）
       // 奥术：直伤 1 段/次；DoT 整条每秒 1 段（不随层数增加）
-      const arcDot = arcExtra(1, atkBase);
+      const arcDot = arcOnly(1, atkBase);
       let st = 0, t = 0, dmg = 0, n = 0, k = 0;
       while (t < 28 && n++ < 300) {
         k++;
@@ -242,7 +252,7 @@ const OPS = [
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；直伤 1 段/次 + DoT 每秒 1 段（不随层数增加）'] },
   { id: 'c', name: '火陈', color: '#ff6b6b', use: ['yan', ...GEN, 'arc'],
     defaultOn: ['yan'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['赤刃明霄陈'] ? VER['赤刃明霄陈'][s._ver ? 'elite' : 'init'].atk : 596) * (1 + d.atkBonus + 0.13);
       const si = interval20(1.25, d.aspd + 13 + 8 + 60, 4);
@@ -261,7 +271,7 @@ const OPS = [
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能每次攻击 3 段'] },
   { id: 'l', name: '逻各斯', color: '#71aaff', use: ['vis', 'arc', ...GEN],
     defaultOn: ['vis', 'arc'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const arcL = (s._on && s._on.arc) ? s.arc : 0;
       const visL = (s._on && s._on.vis) ? s.vis : 0;
@@ -281,7 +291,7 @@ const OPS = [
   { id: 'e', name: '贝洛内', color: '#ffd166', use: ['sira', 'assault', ...GEN, 'arc'],
     defaultOn: ['sira'],
     skills: [{ id: 1, label: 'S1 家主的余裕' }, { id: 2, label: 'S2 军师的手段' }], skillDef: 2,
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       // 作战特质（树海手册）：叙拉古+突袭每叠加 3 层，攻击力 +1%（初始）/+2%（精锐）；只算已勾选盟约的层数
       const lay = ((s._on && s._on.sira) ? s.sira : 0) + ((s._on && s._on.assault) ? s.assault : 0);
@@ -293,7 +303,7 @@ const OPS = [
         // S1「家主的余裕」（攻击回复/自动）：4 次攻击充能，下一次攻击改为 2 段 180%（4级）/210%（7级）
         // 一轮 = 4 次普攻 + 1 次强化攻击（强化那次不回技力）
         const per = applyDef(atk * SV(1.80, 2.10) * d.dmgMult) * 2 + arcExtra(2, atk);
-        return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: 4, dur: ni, atk, regen: 1 / ni, auto: true, ni, nh: 1 };
+        return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: 4, dur: ni, atk, regen: 1 / ni, auto: true, ni, nh: 1, atkRec: true };
       }
       // S2「军师的手段」（自然回复/手动）：攻速 +40/+60，每次攻击 155%/170%，持续 15/18 秒
       const dur = SV(15, 18);
@@ -311,7 +321,7 @@ const OPS = [
     use: ['yan', 'vic', 'assault', 'precise', 'ling', 'she', 'arc'],
     defaultOn: ['yan', 'vic'],
     swift: true,                       // 天生迅捷干员：默认回技力，不显示勾选框
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const on = !!s._x.burst;
       _resCut = on ? 20 : 0;   // 灼燃爆条：10 秒内敌方法抗 -20
@@ -338,7 +348,7 @@ const OPS = [
     use: ['yan', 'assault', 'precise', 'ling', 'she', 'arc'],
     defaultOn: ['yan'],
     auto: true,   // 蓝毒/仇白/真言：攻击回复、自动触发，不受 2.2s 限制
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['仇白'] ? VER['仇白'][s._ver ? 'elite' : 'init'].atk : 778) * (1 + d.atkBonus);
       const ni = interval20(1.3, d.aspd, 3);
@@ -349,7 +359,7 @@ const OPS = [
       // 奥术：每段独立附加，一轮 6 段（4 次普攻×1 段 + 留羽 2 段）；模组 10% 是「预计算附加」，不单独触发
       const arcHits = 4 * 1 + 2;
       const extra = applyRes(atk * SV(2.10, 2.40) * d.dmgMult) + arcExtra(arcHits, atk);
-      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 5, dur: 0, atk, regen: 1 / ni, ni };
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 5, dur: 0, atk, regen: 1 / ni, ni, atkRec: true };
     },
     formula: ['面板 = 778 × (1 + 攻击类盟约%)',
       '普攻：物理 100% + 模组附加 10%（预计算，不触发奥术）+ 入隙 40%（束缚/停顿）；留羽：每 5 次攻击触发 240% 法伤（攻击回复）',
@@ -357,7 +367,7 @@ const OPS = [
   { id: 'pp', name: '佩佩', color: '#ff8fab',
     use: ['yan', 'sargon', 'assault', 'precise', 'ling', 'she', 'arc'],
     defaultOn: ['sargon'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['佩佩'] ? VER['佩佩'][s._ver ? 'elite' : 'init'].atk : 1307) * (1 + d.atkBonus + 0.16); // 弥漫莲香：近卫 +16%
       const ni = interval20(1.8, d.aspd, 3);
@@ -383,7 +393,7 @@ const OPS = [
     use: ['sargon', 'assault', 'precise', 'ling', 'she', 'arc'],
     defaultOn: ['sargon'],
     auto: true,   // 蓝毒/仇白/真言：攻击回复、自动触发，不受 2.2s 限制
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['真言'] ? VER['真言'][s._ver ? 'elite' : 'init'].atk : 818) * (1 + 0.02 * Math.floor(s.sargon / 5) + d.atkBonus); // 作战能力：萨尔贡每 5 层 +2%
       const ni = interval20(1.6, d.aspd, 3);
@@ -398,7 +408,7 @@ const OPS = [
       const burstDPS = (6000 + atk * SV(1.50, 1.60)) / burstSec + arcExtra(1, atk) / burstSec;
       const normalDPS = (applyRes(atk * d.dmgMult) + arcExtra(1, atk)) / ni + burstDPS;
       const extra = applyRes(atk * SV(2.30, 2.75) * d.dmgMult) + arcExtra(1, atk);
-      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 3, dur: 0, atk, regen: 1 / ni, ni, dphN: applyRes(atk * d.dmgMult) + arcExtra(1, atk) };
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 3, dur: 0, atk, regen: 1 / ni, ni, dphN: applyRes(atk * d.dmgMult) + arcExtra(1, atk), atkRec: true };
     },
     formula: ['面板 = 818 × (1 + 攻击类盟约% + 2%×floor(萨尔贡/5))',
       '共鸣溃缩：每 3 次攻击 275% 法伤；神经损伤 = 技能伤害 20%，累计 2000 爆条 → 6000 元素 + 160% 元素（真实）',
@@ -406,7 +416,7 @@ const OPS = [
   { id: 'sn', name: '圣聆初雪', color: '#c8b6ff',
     use: ['she', 'assault', 'precise', 'ling', 'arc'],
     defaultOn: ['she'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['圣聆初雪'] ? VER['圣聆初雪'][s._ver ? 'elite' : 'init'].atk : 931) * (1 + d.atkBonus + SV(0.35, 0.70)); // 群山俯首 +35%/+70% 攻
       const si = interval20(2.0, d.aspd + 30, 3); // 技能 +30 攻速
@@ -422,24 +432,34 @@ const OPS = [
   { id: 'kx', name: '空弦', color: '#8ecae6',
     use: ['precise', 'assault', 'ling', 'she', 'yan', 'us', 'arc'],
     defaultOn: ['precise'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    skills: [{ id: 1, label: 'S1 箭矢·散逸' }, { id: 3, label: 'S3 箭矢·暴风' }], skillDef: 1,   // 玩家 2026-12-17：固定用 1 技能
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['空弦'] ? VER['空弦'][s._ver ? 'elite' : 'init'].atk : 569) * (1 + d.atkBonus);
       const ni = interval20(1.0, d.aspd + 8, 3); // 速射手：地面敌人 +8 攻速
       // 奥术：普攻 1 段/次；技能 3 连击 = 3 段/次
       const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      // 天赋「兰登战术」：攻击回复技能每 3 秒（普通）/ 2.5 秒（精锐）额外回 1 技力（2026-12-17 起算进去）
+      const ld = s._ver ? 1 / 2.5 : 1 / 3;
+      if (s._sk !== 3) {
+        // S1「箭矢·散逸」（攻击回复/自动，消耗 4）：下次攻击 185%（4级）/200%（7级）物理伤害；周围最多 3 名敌人 135%/150%（只算主目标）
+        // 一轮 = 4 次普攻 + 1 次强化攻击（写法同贝洛内 S1）
+        const per = applyDef(atk * SV(1.85, 2.00) * d.dmgMult) + arcExtra(1, atk);
+        return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: 4, dur: ni, atk, regen: 1 / ni + ld, auto: true, ni, nh: 1, atkRec: true };
+      }
       const sAtk = atk + (VER['空弦'] ? VER['空弦'][s._ver ? 'elite' : 'init'].atk : 569) * SV(0.10, 0.15);   // 暴风：+10%（4级）/+15%（7级），与盟约同括号
       const hit = applyDef(sAtk * d.dmgMult) * 3; // 3 连击，每击独立吃护甲
       const hits = Math.floor(20 / ni);
-      return { normalDPS, skillDPS: (hit + arcExtra(3, sAtk)) * hits / 20, initSP: 15, costSP: SV(37, 34), dur: 20, atk, regen: 1 / ni, ni, nh: hits };
+      return { normalDPS, skillDPS: (hit + arcExtra(3, sAtk)) * hits / 20, initSP: 15, costSP: SV(37, 34), dur: 20, atk, regen: 1 / ni + ld, ni, nh: hits, atkRec: true };
     },
     formula: ['面板 = 562 × (1 + 攻击类盟约%)',
-      '速射手：地面敌人 +8 攻速；技能（攻击回复）20s、+15% 攻、3 连击、2 目标；兰登战术 每 2.5s +1 技力',
+      '默认 S1「箭矢·散逸」（玩家 2026-12-17 定）：攻击回复/自动、消耗 4，下次攻击 185%/200%（只算主目标）',
+      '速射手：地面敌人 +8 攻速；S3（攻击回复）20s、+15% 攻、3 连击、2 目标；兰登战术 每 3s（普通）/ 2.5s（精锐）+1 技力（两个技能都算）',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能 3 连击 3 段'] },
   { id: 'tl', name: '塔露拉', color: '#ff6b35',
     use: ['us', 'precise', 'ling', 'she', 'yan', 'arc'],
     defaultOn: ['us'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atkP = (VER['塔露拉'] ? VER['塔露拉'][s._ver ? 'elite' : 'init'].atk : 914) * (1 + d.atkBonus);  // 常态面板
       const atk = (VER['塔露拉'] ? VER['塔露拉'][s._ver ? 'elite' : 'init'].atk : 914) * (1 + d.atkBonus + SV(1.08, 1.20));   // 技能 +108%/+120%，与攻击类盟约同括号（与公式一致）
@@ -484,7 +504,7 @@ const OPS = [
     use: ['sira', 'precise', 'ling', 'she', 'yan', 'arc'],
     defaultOn: ['sira'],
     skills: [{ id: 2, label: 'S2 逐猎狂飙' }, { id: 3, label: 'S3 终幕·浩劫' }], skillDef: 2,
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['荒芜拉普兰德'] ? VER['荒芜拉普兰德'][s._ver ? 'elite' : 'init'].atk : 392) * (1 + d.atkBonus);
       const ni = interval20(1.3, d.aspd, 3);                     // 驭械术师攻击间隔 1.3s
@@ -512,7 +532,7 @@ const OPS = [
   { id: 'ws', name: '\u7ef4\u4ec0\u6234\u5c14', color: '#d0bfff',
     use: ['fang', 'precise', 'ling', 'she', 'yan', 'us', 'arc'],
     defaultOn: ['precise'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['维什戴尔'] ? VER['维什戴尔'][s._ver ? 'elite' : 'init'].atk : 767) * 1.15 * (1 + d.atkBonus); // 好礼：主目标 115%
       const ni = interval20(2.1, d.aspd, 3);
@@ -541,7 +561,7 @@ const OPS = [
 
   { id: 'xh', name: '雪猎', color: '#9ad0ff', use: ['she', 'precise', ...GEN],
     defaultOn: ['she'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['雪猎'] ? VER['雪猎'][s._ver ? 'elite' : 'init'].atk : 912) * (1 + d.atkBonus);            // Ⅱ阶初始 912（精锐 1101 可手动按 911/912 比例换算）
       const ni = interval20(1.6, d.aspd, 3);
@@ -556,7 +576,7 @@ const OPS = [
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；平A 1 段、技能 2 段'] },
   { id: 'vn', name: '维娜·维多利亚', color: '#ffd166', use: ['vic', ...GEN],
     defaultOn: ['vic'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const allies = 3;                                 // 天赋：范围内每名友方 +5% 攻（默认 3 人）
       const b0 = VER['维娜·维多利亚'] ? VER['维娜·维多利亚'][s._ver ? 'elite' : 'init'].atk : 726;
@@ -578,7 +598,7 @@ const OPS = [
     defaultOn: ['us'],
     overlap: true,
     auto: true,
-    extras: [{ id: 'ojfar', label: 'X 模组：Boss 不由奥尔佳阻挡（攻击力 ×1.3，仅精锐）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'ojfar', label: 'X 模组：Boss 不由奥尔佳阻挡（攻击力 ×1.3，仅精锐）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     defaultX: ['ojfar'],
     compute(s, d) {
       const atk = (VER['奥尔佳'] ? VER['奥尔佳'][s._ver ? 'elite' : 'init'].atk : 563) * (1 + d.atkBonus) * (s._ver && s._x.ojfar ? 1.30 : 1);   // X 模组（精锐）：攻击自身未阻挡的敌人攻击力提升至 130%
@@ -587,7 +607,7 @@ const OPS = [
       // S1「交叉施压」（攻击回复，4 次攻击触发）：强化一击 = 2 段 125%（4级）/145%（7级）
       const per = atk * SV(1.25, 1.45) * 2;
       const skillDPS = (applyDef(per * d.dmgMult) + arcExtra(2, atk)) / ni;
-      return { normalDPS, skillDPS, initSP: 0, costSP: 4, dur: ni, atk, ni, nh: 1 };
+      return { normalDPS, skillDPS, initSP: 0, costSP: 4, dur: ni, atk, regen: 1 / ni, atkRec: true, ni, nh: 1 };   // v1.86：攻击回复按每次攻击 +1 技力（原来缺 regen，按每秒 1 点算）
     },
     formula: ['面板 = 563（初始）/ 660（精锐）× (1 + 攻击类盟约%) × X 模组 1.3（精锐，攻击未被自己阻挡的敌人）',
       'S1「交叉施压」（攻击回复）：每 4 次攻击强化一次，造成 2 段 125%（4级）/145%（7级）物理伤害',
@@ -596,7 +616,7 @@ const OPS = [
 
   { id: 'hj', name: '黑键', color: '#7b68ee', use: ['ley', 'precise', ...GEN, 'arc'],
     defaultOn: ['ley'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['黑键'] ? VER['黑键'][s._ver ? 'elite' : 'init'].atk : 1247) * (1 + d.atkBonus);
       const ni = interval20(3.0, d.aspd, 3);
@@ -614,7 +634,7 @@ const OPS = [
 
   { id: 'hx', name: '鸿雪', color: '#ff9ea8', use: ['sargon', 'precise', ...GEN, 'arc'],
     defaultOn: ['sargon'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['鸿雪'] ? VER['鸿雪'][s._ver ? 'elite' : 'init'].atk : 818) * (1 + d.atkBonus);
       const ni = interval20(1.6, d.aspd, 3);
@@ -632,7 +652,7 @@ const OPS = [
   { id: 'bp', name: '暴躁铁皮', color: '#9aa5b1', use: ['fang', ...GEN, 'arc'],
     defaultOn: ['fang'],
     slots: true,
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const trait = s._ver ? 1.20 : 0.60;                 // 天赋：攻击力+60%/+120%（独立乘区）
       const b0 = (VER['暴躁铁皮'] ? VER['暴躁铁皮'][s._ver ? 'elite' : 'init'].atk : 760);
@@ -646,7 +666,7 @@ const OPS = [
       const hits = Math.floor(20 / si);
       // 攻击回复：技力按攻击次数累积（regen = 每秒攻击次数）
       return { normalDPS, skillDPS: (applyDef(sAtk * d.dmgMult) + arcExtra(1, sAtk)) * hits / 20,
-        initSP: SV(5, 10), costSP: SV(21, 18), dur: 20, atk: atkP, regen: 1 / ni, ni, nh: hits };
+        initSP: SV(5, 10), costSP: SV(21, 18), dur: 20, atk: atkP, regen: 1 / ni, ni, nh: hits, atkRec: true };
     },
     formula: ['面板 = 760（初始）/ 903（精锐）× (1 + 天赋 60%/120% + 攻击类盟约%)',
       'S1「大丑的愤怒」（攻击回复，技力 5/21（4级）、10/18（7级），1 次攻击 1 点）：攻击间隔 −0.6（1.6→1.0s）、攻击力 +160%（4级）/+190%（7级），持续 20 秒',
@@ -655,7 +675,7 @@ const OPS = [
 
   { id: 'jn', name: '锏', color: '#e8c872', use: ['kaz', 'she', 'ley', 'assault', 'precise', 'yan', 'ling', 'vic', 'arc'],
     defaultOn: ['kaz', 'she', 'ley'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       // 面板（树海手册 Ⅵ 阶，精二60 ×1.1、信赖 0、潜能 1）：初始 495×1.1=545（无模组）；精锐 (588+Y模组80)×1.1=735
       const atk = (VER['锏'] ? VER['锏'][s._ver ? 'elite' : 'init'].atk : 735) * (1 + d.atkBonus);
@@ -667,12 +687,12 @@ const OPS = [
       // 普攻：剑豪一次攻击 2 段；天赋每段 10% 概率攻击力提升至 160% 并战栗 5 秒
       const up = 1 - Math.pow(0.9, 2 * 5 / ni);     // 战栗覆盖率（估）：5 秒内至少触发一次的概率
       const seg = (a) => up * hit(a * d.dmgMult, shake) + (1 - up) * hit(a * d.dmgMult, 0);
-      const normalDPS = (2 * (0.9 * seg(atk) + 0.1 * seg(atk * 1.6)) + arcExtra(2, atk)) / ni;
+      const normalDPS = (2 * (0.9 * seg(atk) + 0.1 * seg(atk * 1.6)) + arcExtra(2, atk * (0.9 + 0.1 * 1.6))) / ni;   // 奥术按期望攻击力（10% 段数攻击力 160%）
       // S3「归于宁静」（自然回复/手动）：10 次斩击 180%/200% + 收尾 300%；天赋 100% 触发 ⇒ 攻击力 ×1.6、目标必战栗
       const sAtk = atk * 1.6;
       const dur = 5;                                // 技能时长 5 秒（用户确认）
       const perCast = 10 * hit(sAtk * SV(1.80, 2.00) * d.dmgMult, shake) + hit(sAtk * 3.00 * d.dmgMult, shake) + arcExtra(11, sAtk);
-      return { normalDPS, skillDPS: perCast / dur, initSP: SV(10, 15), costSP: SV(35, 33), dur, atk, ni, dphS: perCast / 11 };
+      return { normalDPS, skillDPS: perCast / dur, initSP: SV(10, 15), costSP: SV(35, 33), dur, atk, ni, nh: 11, dphS: perCast / 11 };   // 技能期 11 次斩击（6 卡等每次攻击附带项按 11 次计）
     },
     formula: ['面板 = 545（初始）/ 735（精锐，Y 模组 3 级）× (1 + 攻击类盟约%)；作战特质已改，不生效',
       'S3「归于宁静」（自然回复）：10 次斩击 × 180%（4级）/200%（7级）+ 收尾 300%，技能期天赋必触发（攻击力 ×1.6、目标战栗）；技力 10/35（4级）、15/33（7级）',
@@ -683,7 +703,7 @@ const OPS = [
   { id: 'mf', name: '莫菲丝', color: '#a3c4f3', use: ['vic', 'assault', 'precise', 'yan', 'ling', 'she', 'arc'],
     defaultOn: ['vic'],
     extras: [{ id: 'mfblk', label: '特质：目标被卡尔顿阻挡（攻击力 ×1.15，仅精锐）' }, { id: 'mfres', label: '天赋：卡尔顿满 15 层（无视 12 法抗）' },
-      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     defaultX: ['mfblk', 'mfres'],
     modes: [{ key: 'crash', label: '卡尔顿撞击', opts: [{ id: 1, label: '一直触发' }, { id: 2, label: '半数触发' }], def: 2 }],
     compute(s, d) {
@@ -714,7 +734,7 @@ const OPS = [
   { id: 'sa', name: '丰川祥子', color: '#8e7cc3', use: ['fang', ...GEN, 'arc'],
     defaultOn: ['fang'],
     extras: [{ id: 'sknote', label: '颂乐音符满层（初始 10 层：无视 30% 防/20% 法抗；精锐 12 层：60%/30%）' }, { id: 'skfear', label: '毋畏遗忘：自身也吃「范围内干员攻速 +12」' }, { id: 'skfar', label: '远程攻击（非技能期攻击力 ×0.8）' }, { id: 'sk2', label: '模组 Y：范围内 ≥2 名敌人（攻速 +12，仅精锐）' },
-      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     defaultX: ['sknote'],
     compute(s, d) {
       const b0 = VER['丰川祥子'] ? VER['丰川祥子'][s._ver ? 'elite' : 'init'].atk : 815;
@@ -733,7 +753,7 @@ const OPS = [
       const dur = 25;
       const hits = Math.floor(dur / ni);
       const per = 2 * phys(atk * SV(1.55, 1.80) * d.dmgMult) + 2 * arts(atk * SV(1.55, 1.80) * d.dmgMult) + arcExtra(4, atk);
-      return { normalDPS, skillDPS: per * hits / dur, initSP: SV(28, 30), costSP: SV(47, 46), dur, atk, regen: 1 / ni, ni, nh: hits };
+      return { normalDPS, skillDPS: per * hits / dur, initSP: SV(28, 30), costSP: SV(47, 46), dur, atk, regen: 1 / ni, ni, nh: hits, atkRec: true };
     },
     formula: ['面板 = 646（初始）/ 815（精锐）× (1 + 攻击类盟约%)，攻击间隔 1.3 秒；协防干员：伤害 ×1.2 / 精锐 ×1.4',
       'S「残月的余响」（攻击回复，手动）：每次攻击 2 个物理音符 + 2 个法术音符，各 155%（4级）/180%（7级），持续 25 秒，技力 28/47（4级）、30/46（7级）；对 Boss 4 个音符都打同一目标',
@@ -747,7 +767,7 @@ const OPS = [
     swift: true,                       // 本人是迅捷干员
     skills: [{ id: 1, label: 'S1 重逢问候' }, { id: 3, label: 'S3 礼炮·强制追思' }], skillDef: 3,
     extras: [{ id: 'lmwant', label: '天赋：Boss 已被通缉（拉特兰干员伤害 ×1.15）' },
-      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     defaultX: ['lmwant'],
     compute(s, d) {
       // 面板（树海手册 Ⅵ 阶，精二60 ×1.1、信赖 0、潜能 1）：初始 984×1.1=1082；精锐 (1128+Y模组120)×1.1=1373
@@ -764,7 +784,7 @@ const OPS = [
       if (s._sk === 1) {
         // S1（攻击回复/自动）：5 发，每发攻击力提升至 165%/180%
         const per = applyDef(atk * SV(1.65, 1.80) * dm) + arcExtra(1, atk);
-        return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: SV(11, 10), dur: 5 * ni, atk, regen: (1 + modSP) / ni, auto: true, ni, dphN, dphS: per };
+        return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: SV(11, 10), dur: 5 * ni, atk, regen: (1 + modSP) / ni, auto: true, ni, dphN, dphS: per, atkRec: true };
       }
       // S3（自然回复/手动）：停止攻击，每 0.5 秒锁定 1 次（5 发），结束时轰炸；单 Boss 按 5 次都锁 Boss、吃中心 360%/390%
       const per = applyDef(atk * SV(3.60, 3.90) * dm) + arcExtra(1, atk);
@@ -780,7 +800,7 @@ const OPS = [
   { id: 'hh', name: '霍尔海雅', color: '#6fd3b5', use: ['arc', 'precise', 'assault', 'yan', 'ling', 'vic', 'she'],
     defaultOn: ['arc', 'precise'],
     extras: [{ id: 'hhair', label: '天赋：Boss 被浮空/视为空中（攻击力提升至 120%）' },
-      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+      { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       // 面板（树海手册 Ⅳ 阶，精二60 ×1.1、信赖 0、潜能 1）：初始 525×1.1=578（无模组）；精锐 (597+X模组40)×1.1=701
       const b0 = VER['霍尔海雅'] ? VER['霍尔海雅'][s._ver ? 'elite' : 'init'].atk : 701;
@@ -804,7 +824,7 @@ const OPS = [
 
   { id: 'cz', name: '斥罪', color: '#c0c7d1', use: ['sira', 'bq', 'assault', 'precise', 'yan', 'ling', 'vic', 'she', 'arc'],
     defaultOn: ['sira', 'bq'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 1400+12×层；隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       // 面板（树海手册 Ⅳ 阶，精二60 ×1.1、信赖 0、潜能 1）：初始 683×1.1=751（无模组）；精锐 (811+X模组35)×1.1=931
       const b0 = VER['斥罪'] ? VER['斥罪'][s._ver ? 'elite' : 'init'].atk : 931;
@@ -1014,9 +1034,15 @@ function refreshAll() { OPS.forEach(update); renderCompare(); }
 
 /* ===== 计算 ===== */
 function derive(op) {
-  derive.eqProc = null; derive.eqBone = null; derive.eqBurn = 0; _ign = 0;
+  derive.eqProc = null; derive.eqBone = null; derive.eqBurn = 0; derive.eqDagger = 0; derive.eqTrue = 0; _ign = 0;
   const st = state[op.id];
   let atkBonus = 0, dmgMult = 1, aspd = 0;
+  const EQK = ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'];
+  const eqN = op.slots ? (st.ver ? 6 : 4) : 2;
+  const eqList = EQK.slice(0, eqN).map(k => [st[k], st[k + 'Adv']]).map(([idx, adv]) => EQUIPS[idx - 1] ? (adv ? EQUIPS[idx - 1].adv : EQUIPS[idx - 1].base) : null).filter(e => e);
+  // 谢拉格寒冷覆盖率：6 谢拉格寒风 min(1, (20+0.1×层)/25)；否则看本人的不融冰（按每秒约 2 段伤害估 1.5 秒寒冷的覆盖：普通 32% / 进阶 49%）
+  _sheCold = byId('k6').checked ? Math.min(1, (20 + 0.1 * (st.L.she || 0)) / 25) : eqList.reduce((m, e) => Math.max(m, e.cold || 0), 0);
+  const nBond = Math.min(8, KEYS.filter(k => st.on[k]).length);   // 佣兵名牌：本页勾选（激活）的盟约种类数，最多 8
   KEYS.forEach(k => {                       // 转职：不看 use，全部 15 个盟约勾选即对当前干员生效
     const c = COV[k]; if (!c) return;
     const l = st.L[k];
@@ -1033,22 +1059,25 @@ function derive(op) {
     vk.slice(0, vn).forEach(k => { if (st[k] > 0) atkBonus += st[k + 'Adv'] ? 0.80 : 0.40; });
   }   // 协防干员：精锐 140%，普通 120%
   if (byId('j2').checked) atkBonus += 0.30; // 2绝技：攻击 +30%
+  atkBonus += _dagAdd[op.id] || 0;   // 炎国短刀（与盟约同括号）
   if (byId('a50').checked) aspd += 50;      // 突袭 50 层的全队攻速（顶部全局按钮）
   // 装备：按所选 + 基础/进阶档加攻击力%/攻速
-  const EQK = ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'];
-  const eqN = op.slots ? (st.ver ? 6 : 4) : 2;
   EQK.slice(0, eqN).map(k => [st[k], st[k + 'Adv']]).forEach(([idx, adv]) => {
     const eq = EQUIPS[idx - 1];
     if (!eq) return;
     const e = adv ? eq.adv : eq.base;
     if (e.atk) atkBonus += e.atk;
-    if (e.aspd) aspd += e.aspd;
+    if (e.aspd && !(e.ranged && GLOVE_MELEE.includes(op.name))) aspd += e.aspd;   // 涡轮手套：挨一下整场失效，近战按 0
+    if (e.scale) dmgMult *= e.scale;          // 竞技旗：15 秒 ×1.35/1.60 再 4.5 秒衰减，按 120 秒平均（与其他增伤相乘）
+    if (e.bondAtk) atkBonus += e.bondAtk * nBond;
+    if (e.dagger) derive.eqDagger = Math.max(derive.eqDagger, e.dagger);
+    if (e.trueHit) derive.eqTrue = Math.max(derive.eqTrue, e.trueHit);
     if (e.ign) _ign = Math.max(_ign, e.ign);
     if (e.burn) derive.eqBurn = Math.max(derive.eqBurn, e.burn);
     if (e.stack) aspd += e.stack.per * e.stack.max;   // 攻速叠层（按满层计）
     if (e.roll) dmgMult *= 1 + e.roll.p * (e.roll.mult - 1);  // 概率增伤 → 期望值
     if (e.far) dmgMult *= 1 + e.far.mult;   // 距离增伤：勾选即视为满足距离要求
-    if (e.bone) { derive.eqBone = e.bone; }
+    if (e.bone) { derive.eqBone = { times: (derive.eqBone ? derive.eqBone.times : 0) + e.bone.times, mult: e.bone.mult }; }   // 两把骨刺刀各自触发、相加（官方代码实测：2 把普通 = 1 把进阶）
     if (e.proc) {
       derive.eqProc = derive.eqProc || { p: 0, mult: 0 };
       derive.eqProc = { p: e.proc.p, mult: e.proc.mult };
@@ -1094,7 +1123,32 @@ function iberiaDot(op, d, r) {
   return applyRes(stacks * (0.11 + 0.0006 * st.L.iberia) * r.atk * i6);   // 只看攻击力，不吃增伤乘区
 }
 
+// 炎国短刀：每次开技能 +5%/+8% 攻击力（最多 10 层，整场不掉，与盟约同括号）。按技能循环推出 120 秒内各次开技能的时间，取攻击力加成的时间平均
+function daggerAvg(op, r, per) {
+  const st = state[op.id];
+  const costMul = byId('j5').checked ? 0.7 : 1, cost = r.costSP * costMul;
+  if (!(cost > 0)) return 0;
+  const swL = st.L.swift, swP = Math.min(1, 0.20 + 0.0035 * swL), Rmax = (st.swift ? 12 : 0) + (swL >= 40 ? 15 : 0);
+  const refund = (st.swift || st.on.swift) ? swP * Math.min(Math.max(0, cost - 1), Rmax) : 0;
+  const rg = r.regen > 0 ? r.regen : 1, need = Math.max(0, cost - refund) / rg, dur = r.dur || 0;
+  const minCyc = (op.auto || r.auto) ? 0 : MIN_CYCLE;
+  const T = op.overlap ? Math.max(need, dur, 1e-3) : Math.max(need + dur, minCyc, 1e-3);
+  let t = Math.max(0, cost - (r.initSP || 0)) / rg, k = 0, acc = 0;
+  while (t < 120 && k < 2000) { k++; const nx = Math.min(120, t + T); acc += Math.min(k, 10) * per * (nx - t); t += T; }
+  return acc / 120;
+}
 function calc(op) {
+  _dagAdd[op.id] = 0;
+  const out = calcCore(op);
+  if (derive.eqDagger > 0) {
+    _dagAdd[op.id] = daggerAvg(op, out.r, derive.eqDagger);
+    const out2 = calcCore(op);
+    out2.r.dagger = _dagAdd[op.id];
+    return out2;
+  }
+  return out;
+}
+function calcCore(op) {
   const st = state[op.id];
   const d = derive(op);
   const s = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0, _sk: st.sk, _m: st.m });
@@ -1102,6 +1156,7 @@ function calc(op) {
   setArcR(st);                                  // 奥术附伤倍率按本页勾选刷新
   _dmgM = d.dmgMult;
   _boneM = derive.eqBone ? derive.eqBone.times * derive.eqBone.mult : 0;
+  _trueM = derive.eqTrue || 0;
   _resCut = 0;   // 每次计算前重置临时减抗                            // 增伤乘区（附加伤害也吃）
   const r = op.compute(s, d);
   // DPH：一次攻击的伤害（不含伊比利亚 DoT、6 叙拉古每秒真伤这类按秒结算的部分）
@@ -1128,10 +1183,9 @@ function calc(op) {
   const _iv = r.ni || interval20((VER[_vName] && VER[_vName].elite.iv) || BASE_IV[op.id] || 1.2, d.aspd, 3);
   const _ivS = (r.dur > 0 && r.nh > 0) ? r.dur / r.nh : _iv;
   const _hasN = r.normalDPS > 0;
-  if (st.x.sira6 && st.on.sira) {              // 6 叙拉古：异常每秒真伤
-    const v = 1400 + 12 * st.L.sira;                     // 裁度：异常每秒真伤
-    const hide = 0.03 * (5000 + 50 * st.L.sira);         // 六人：隐匿期间攻击 3% 概率 (5000+50×层) 真伤（每次攻击）
-    r.normalDPS += v + (_hasN ? hide / _iv : 0); r.skillDPS += v + hide / _ivS;
+  if (st.x.sira6 && st.on.sira) {              // 6 叙拉古：官方表只有这一条（v1.86 去掉多算的「异常每秒 1400+12×层」）
+    const hide = 0.03 * (5000 + 50 * st.L.sira);         // 隐匿期间攻击 3% 概率 (5000+50×层) 真伤（每次攻击）
+    if (_hasN) r.normalDPS += hide / _iv; r.skillDPS += hide / _ivS;
   }
   if (st.x.kaz6 && st.on.kaz && r.atk) {       // 6 卡西米尔：攻击附带 65% 真伤
     const add = 0.55 * r.atk * d.dmgMult;
@@ -1146,7 +1200,7 @@ function calc(op) {
     if (_hasN) r.normalDPS += add / _iv; r.skillDPS += add / _ivS;
   }
   // 装备技力回复
-  if (derive.eqRegen) { r.regen = (r.regen || 1) + derive.eqRegen; }
+  if (derive.eqRegen && !r.atkRec) { r.regen = (r.regen || 1) + derive.eqRegen; }   // 浓茶只加「技力自然回复」，攻击回复的技能不吃
   const out = Object.assign({ r: r }, cycleOf(op, r));
   // ===== 灼燃损伤（终极维式重锤：法术伤害附带 10% 灼燃损伤）—— 按 PRTS「元素」=====
   // 领袖元素值 2000；爆条：立即 7000 元素伤害（不吃法抗/增伤），10 秒内法抗 −20；爆发期间元素值不损失，结束后回满
@@ -1157,7 +1211,7 @@ function calc(op) {
       _physZero = true; _resCut = cut;
       const ra = op.compute(s, d);
       _physZero = false;
-      if (derive.eqRegen) ra.regen = (ra.regen || 1) + derive.eqRegen;
+      if (derive.eqRegen && !ra.atkRec) ra.regen = (ra.regen || 1) + derive.eqRegen;
       return cycleOf(op, ra).cyc;
     };
     const a0 = artsCyc(0), a20 = artsCyc(20);
@@ -1269,7 +1323,7 @@ byId('enemy-def').oninput = () => { byId('boss').value = '-1'; refreshAll(); };
 byId('enemy-res').oninput = () => { byId('boss').value = '-1'; refreshAll(); };
 byId('enemy-hp').oninput = () => { byId('boss').value = '-1'; };
 // 顶部勾选：对当前页显示变化百分比（对照模式）
-['p3', 'a3', 'j2', 'j5', 'a50'].forEach(id => {
+['p3', 'a3', 'j2', 'j5', 'a50', 'k6'].forEach(id => {
   byId(id).onchange = () => {
     const cb = byId(id), op = opMap[activeOpId];
     cb.checked = !cb.checked;                    // 先临时还原，才能取到「变化前」的 DPS
