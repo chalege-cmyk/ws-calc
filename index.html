@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.97</title>
+<title>卫戍协议 DPS 计算器 v1.98</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -38,9 +38,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   .glob { gap: 10px; padding: 10px; }
   .glob select { max-width: 100%; }
   #t-small { max-width: 260px; }
-  .cmp-row { grid-template-columns: 24px 90px minmax(60px, 1fr) 80px; font-size: 12px; }
-  .cmp-row > :nth-child(n+5) { display: none; }
-  #mbar { display: flex !important; }                       /* v1.97：手机上底部一直显示当前干员的 DPS */
+  #mbar { display: flex !important; }
+  body.on-cmp #mbar { display: none !important; }                       /* v1.97：手机上底部一直显示当前干员的 DPS */
   body { padding-bottom: 56px; }
 }
 #mbar { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; background: #19212dee; border-top: 1px solid #2b3748; font-size: 15px; }
@@ -50,6 +49,10 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 .cmp-row { display: grid; grid-template-columns: 30px 120px minmax(80px, 1fr) 100px 100px 100px; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid #303b4b; font-variant-numeric: tabular-nums; }
 .cmp-row:last-child { border-bottom: none; }
 .cmp-row:not(.cmp-head):hover { background: #101722; cursor: pointer; }
+@media (max-width: 760px) {                      /* v1.98：放在 .cmp-row 之后，才盖得住 */
+  .cmp-row { grid-template-columns: 24px 90px minmax(60px, 1fr) 80px; font-size: 12px; }
+  .cmp-row > :nth-child(n+5) { display: none; }
+}
 .cmp-head { color: #98a8bd; font-size: 12px; }
 .cmp-rank { color: #98a8bd; text-align: right; }
 .cmp-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -61,8 +64,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.97</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.97</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.98</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.98</span></h1>
   <div class="sub">28 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；默认第 15 轮 · 械（防御 600、法抗 30），设置会记在本机浏览器里 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
 </header>
 
@@ -82,7 +85,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label>Boss 预设 <select id="boss" style="min-width:190px"></select><span class="sub" style="margin-left:4px">4 人终极难度（生命×4）</span></label>
 </div>
 <div class="glob" id="team-glob">
-  <b style="color:#77dcc6">队友与首领（v1.97）</b>
+  <b style="color:#77dcc6">队友与首领（v1.98）</b>
   <label class="toggle" title="首领单次受到的伤害 ≥ 300,000 时这一段作废；主伤害作废时这一下的奥术、骨刀等附加也不触发（本地战斗模拟）"><input type="checkbox" id="cap30" checked> 首领单段 30 万上限</label>
   <label title="对其他队友的伤害倍率：精锐 ×1.18 / 普通 ×1.10。和铃兰、溯光星源、灵知的脆弱同一类：各种状态下取最高，不相乘">凛御银灰 <select id="t-sv"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
   <label title="铃兰天赋：被停顿的敌人 23% 脆弱（普通牌也给）。覆盖率按她的攻速：不吃攻速时 39%，随攻速倍数正比涨到 100%">铃兰 <select id="t-lisa"><option value="-1">不带</option><option value="0">带，她无攻速加成</option><option value="100">带，攻速 +100</option><option value="200">带，攻速 +200</option><option value="300">带，攻速 ≥ +157（满覆盖）</option></select></label>
@@ -521,7 +524,7 @@ const OPS = [
         const ox = Math.min(5, Math.max(0, sp - 1)), oi = Math.min(4, Math.floor(ox)), hOff = OT[oi] + (OT[oi + 1] - OT[oi]) * (ox - oi), hIn = 4.4 * sp;   // 4.4 是上一档就有的实测数
         const nL = hOff * (applyRes(atkNL * 1.09 * d.dmgMult) + arcExtra(1, atkNL)), kL = hIn * (applyRes(sAtkL * 1.18 * d.dmgMult) + arcExtra(1, sAtkL));
         {   // v1.97：按 120 秒里实际开得出几次算技能占比（官方技能表：技力 28、初始 6/12，天赋「叙拉古的荣幸」初始 +5；迅捷回的技力从下一次的技力里扣）。去掉了没有出处的「− 6 秒」，勾不勾迅捷都走这一套
-          const cm = byId('j5').checked ? 0.7 : 1, c = 28 * cm, D = SV(15, 18), rf = Math.min(Math.max(0, c - 1), swRet(state.ll)), t0 = Math.max(0, c - SV(6, 12) - 5), T = c - rf + D; let on = 0; for (let t = t0; t < 120; t += T) on += Math.min(D, 120 - t);
+          const cm = byId('j5').checked ? 0.7 : 1, c = 28 * cm, D = SV(15, 18), rg = 1 + (derive.eqRegen || 0), rf = Math.min(Math.max(0, c - 1), swRet(state.ll)), t0 = Math.max(0, c - SV(6, 12) - 5) / rg, T = (c - rf) / rg + D;   /* v1.98：自然回复，萨尔贡浓茶加快回技力 */ let on = 0; for (let t = t0; t < 120; t += T) on += Math.min(D, 120 - t);
           const v = (kL * on + nL * (120 - on)) / 120; return { normalDPS: v, skillDPS: v, initSP: 0, costSP: 0, dur: 0, atk: sAtkL, atkN: atkNL, ni, win: { t0, T }, dphS };
         }
       }
@@ -647,12 +650,13 @@ const OPS = [
       const ni = interval20(1.3, d.aspd, 3);
       // 普攻：剑豪一次攻击 2 段；天赋每段 10% 概率攻击力提升至 160% 并战栗 5 秒
       const up = 1 - Math.pow(0.9, 2 * 5 / ni);     // 战栗覆盖率（估）：5 秒内至少触发一次的概率
-      const seg = (a) => up * hit(a * d.dmgMult, shake) + (1 - up) * hit(a * d.dmgMult, 0);
-      const normalDPS = (2 * (0.9 * seg(atk) + 0.1 * seg(atk * 1.6)) + arcExtra(2, atk * (0.9 + 0.1 * 1.6))) / ni;   // 奥术按期望攻击力（10% 段数攻击力 160%）
+      const ha = (a, pct) => { const v = hit(a * d.dmgMult, pct); return v + arcExtra(1, a); };   // v1.98：每段主伤害后紧跟自己的附伤，主伤害到 30 万作废时只丢这一段的附伤
+      const seg = (a) => up * ha(a, shake) + (1 - up) * ha(a, 0);
+      const normalDPS = 2 * (0.9 * seg(atk) + 0.1 * seg(atk * 1.6)) / ni;   // 奥术按期望攻击力（10% 段数攻击力 160%）
       // S3「归于宁静」（自然回复/手动）：10 次斩击 180%/200% + 收尾 300%；天赋 100% 触发 ⇒ 攻击力 ×1.6、目标必战栗
       const sAtk = atk * 1.6;
       const dur = 5;                                // 技能时长 5 秒（用户确认）
-      const perCast = 10 * hit(sAtk * SV(1.80, 2.00) * d.dmgMult, shake) + hit(sAtk * 3.00 * d.dmgMult, shake) + arcExtra(11, sAtk);
+      const perCast = 10 * (hit(sAtk * SV(1.80, 2.00) * d.dmgMult, shake) + arcExtra(1, sAtk)) + hit(sAtk * 3.00 * d.dmgMult, shake) + arcExtra(1, sAtk);
       return { normalDPS, skillDPS: perCast / dur, initSP: SV(10, 15), costSP: SV(35, 33), dur, atk, ni, nh: 11, dphS: perCast / 11 };   // 技能期 11 次斩击（6 卡等每次攻击附带项按 11 次计）
     },
     formula: ['⚠ 没核对：和本地战斗模拟对数时高时低（像技力回复），原因没查清',
@@ -701,7 +705,7 @@ const OPS = [
       // S「残月的余响」（攻击回复/手动）：每次攻击 钢琴 2 个 + 风琴 2 个音符，180% 物理 + 180% 法术，持续 25 秒
       const dur = 25;
       const hits = Math.floor(dur / ni);
-      const per = 2 * phys(atk * SV(1.55, 1.80) * d.dmgMult) + 2 * arts(atk * SV(1.55, 1.80) * d.dmgMult) + arcExtra(4, atk);
+      const pa = (f) => { const v = f(atk * SV(1.55, 1.80) * d.dmgMult); return v + arcExtra(1, atk); }, per = 2 * pa(phys) + 2 * pa(arts);   // v1.98：每个音符各判各的附伤
       return { normalDPS, skillDPS: per * hits / dur, initSP: SV(28, 30), costSP: SV(47, 46), dur, atk, regen: 1 / ni, ni, nh: hits, atkRec: true };
     },
     formula: ['面板 = ' + VER['丰川祥子'].init.atk + '（初始）/ ' + VER['丰川祥子'].elite.atk + '（精锐）× (1 + 攻击类盟约%)，攻击间隔 1.3 秒；协防干员：伤害 ×1.2 / 精锐 ×1.4',
@@ -868,7 +872,7 @@ function render() {
     btn.onclick = () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
       document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'p-' + op.id));
-      activeOpId = op.id;
+      activeOpId = op.id; document.body.classList.remove('on-cmp');
       update(op);
     };
     tabs.append(btn);
@@ -946,6 +950,7 @@ function render() {
   cbtn.onclick = () => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === cbtn));
     document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'p-cmp'));
+    document.body.classList.add('on-cmp');
     renderCompare();
   };
   tabs.append(cbtn);
@@ -1289,7 +1294,7 @@ function update(op) {
   const _dl = byId(op.id + '-delta'); if (_dl) _dl.textContent = '';   // v1.91：对照读数只对应「刚刚那一下改动」，别的改动后清掉，避免过期
   const c = calc(op), r = c.r, cyc = c.cyc;
   byId(op.id + '-dps').textContent = Math.round(cyc).toLocaleString();
-  if (op.id === activeOpId) { const mb = byId('mbar'); if (mb) mb.innerHTML = '<span>' + op.name + (st.ver ? '（精锐）' : '') + ' 循环 DPS</span><b>' + Math.round(cyc).toLocaleString() + '</b>'; }
+  if (op.id === activeOpId) { const mb = byId('mbar'); if (mb) mb.innerHTML = '<span>' + op.name + (st.ver ? '（精锐）' : '') + ' 周期 DPS</span><b>' + Math.round(cyc).toLocaleString() + '</b>'; }
   byId(op.id + '-sk').textContent = Math.round(r.skillDPS).toLocaleString();
   byId(op.id + '-atk').textContent = Math.round(r.atk).toLocaleString();
   byId(op.id + '-hit').textContent = r.dur > 0 ? Math.round(r.skillDPS * r.dur).toLocaleString() : '—';
@@ -1384,7 +1389,7 @@ byId('enemy-hp').oninput = () => { byId('boss').value = '-1'; };
 // 顶部勾选：对当前页显示变化百分比（对照模式）
 ['t-sv', 't-lisa', 't-gno', 't-ntl', 't-ntlus', 't-mw', 't-mwatk', 't-zx', 't-zxatk', 't-ice', 't-yela', 't-small'].forEach(id => {   // v1.97：对照模式下这些下拉框、数字框也显示变化百分比
   const el = byId(id); let prev = el.value; el.onfocus = () => { prev = el.value; };
-  el.onchange = el.oninput = () => { const v = el.value, op = opMap[activeOpId]; el.value = prev; const before = op ? calc(op).cyc : 0; el.value = v; prev = v; refreshAll(); if (op) showDelta(op, before); };
+  el.onchange = el.oninput = () => { const v = el.value, op = opMap[activeOpId]; if (v === prev) return; el.value = prev; const before = op ? calc(op).cyc : 0; el.value = v; prev = v; refreshAll(); if (op) showDelta(op, before); };
 });
 ['p3', 'a3', 'j2', 'j5', 'a50', 'k6', 'cap30', 't-yx', 't-m3', 't-shu', 't-ange', 't-aya', 't-pepe', 't-halo', 't-bel', 't-logos', 't-lan'].forEach(id => {
   byId(id).onchange = () => {
