@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.98</title>
+<title>卫戍协议 DPS 计算器 v1.99</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -50,7 +50,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 .cmp-row:last-child { border-bottom: none; }
 .cmp-row:not(.cmp-head):hover { background: #101722; cursor: pointer; }
 @media (max-width: 760px) {                      /* v1.98：放在 .cmp-row 之后，才盖得住 */
-  .cmp-row { grid-template-columns: 24px 90px minmax(60px, 1fr) 80px; font-size: 12px; }
+  .cmp-row { grid-template-columns: 24px 90px minmax(20px, 1fr) 70px; gap: 6px; font-size: 12px; }   /* v1.99：360、320 宽也放得下 */
   .cmp-row > :nth-child(n+5) { display: none; }
 }
 .cmp-head { color: #98a8bd; font-size: 12px; }
@@ -64,8 +64,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.98</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.98</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.99</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.99</span></h1>
   <div class="sub">28 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；默认第 15 轮 · 械（防御 600、法抗 30），设置会记在本机浏览器里 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
 </header>
 
@@ -85,7 +85,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label>Boss 预设 <select id="boss" style="min-width:190px"></select><span class="sub" style="margin-left:4px">4 人终极难度（生命×4）</span></label>
 </div>
 <div class="glob" id="team-glob">
-  <b style="color:#77dcc6">队友与首领（v1.98）</b>
+  <b style="color:#77dcc6">队友与首领（v1.99）</b>
   <label class="toggle" title="首领单次受到的伤害 ≥ 300,000 时这一段作废；主伤害作废时这一下的奥术、骨刀等附加也不触发（本地战斗模拟）"><input type="checkbox" id="cap30" checked> 首领单段 30 万上限</label>
   <label title="对其他队友的伤害倍率：精锐 ×1.18 / 普通 ×1.10。和铃兰、溯光星源、灵知的脆弱同一类：各种状态下取最高，不相乘">凛御银灰 <select id="t-sv"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
   <label title="铃兰天赋：被停顿的敌人 23% 脆弱（普通牌也给）。覆盖率按她的攻速：不吃攻速时 39%，随攻速倍数正比涨到 100%">铃兰 <select id="t-lisa"><option value="-1">不带</option><option value="0">带，她无攻速加成</option><option value="100">带，攻速 +100</option><option value="200">带，攻速 +200</option><option value="300">带，攻速 ≥ +157（满覆盖）</option></select></label>
