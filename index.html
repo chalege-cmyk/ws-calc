@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.89</title>
+<title>卫戍协议 DPS 计算器 v1.90</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -47,8 +47,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.89</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.89</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.90</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.90</span></h1>
   <div class="sub">28 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">默认数据为 4 人终极难度</b></div>
 </header>
 
@@ -77,7 +77,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label class="toggle" title="Mon3tr 重构体：攻击 +12%、攻速 +22，部分覆盖按 45% 平均 → 攻击 +5.4%、攻速 +9.9"><input type="checkbox" id="t-m3"> Mon3tr 重构体</label>
   <label title="队友身上的不融冰件数（基础 1 件、进阶算 2 件），和自己的不融冰、6 谢拉格、耶拉一起算首领寒冷覆盖率（谢拉格增伤用）">队友不融冰 <input type="number" id="t-ice" value="0" min="0" max="20" style="width:46px"> 件</label>
   <label title="耶拉天赋给首领上寒冷：精锐约 47%、普通约 38%（普通是估计）">耶拉 <select id="t-yela"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
-  <label title="铳、鳍体型小：铳减伤 ×0.2（真实伤害不减），鳍要有人挡；远程打铳够得着 9 成、打鳍按 0.70；近战只有首领面前和旁边一格两个人打得到；「一直挡住」是假设鳍一直被挡住不走（近战打鳍 0.90，不是实测平均，实测整队 0.10–1.20）。只在 Boss 预设选了铳或鳍时生效">铳、鳍小体型 <select id="t-small"><option value="4">折算（假设近战一直挡住鳍，打鳍 0.90，非实测）</option><option value="1">折算（近战站首领面前）</option><option value="2">折算（近战站旁边一格）</option><option value="3">折算（近战够不着）</option><option value="0">不折算</option></select></label>
+  <label title="铳、鳍体型小：铳减伤 ×0.2（真实伤害不减），鳍要有人挡；远程打铳够得着 9 成、打鳍按 0.70；近战只有首领面前和旁边一格两个人打得到；「一直挡住」是假设鳍一直被挡住不走、护盾不在（近战、远程打鳍都按 0.90，不是实测平均，实测整队 0.10–1.20；其他选项远程打鳍按 0.70）。只在 Boss 预设选了铳或鳍时生效">铳、鳍小体型 <select id="t-small"><option value="4">折算（假设鳍一直被挡住，近战、远程打鳍都 0.90，非实测）</option><option value="1">折算（近战站首领面前）</option><option value="2">折算（近战站旁边一格）</option><option value="3">折算（近战够不着）</option><option value="0">不折算</option></select></label>
 </div>
 
 <nav class="tabs" id="tabs"></nav>
@@ -1223,7 +1223,7 @@ function smallBossF(op) {
   const nm = BOSSES[bi].name, gun = nm.includes('铳'), fin = nm.includes('鳍');
   if (!gun && !fin) return 1;
   const melee = GLOVE_MELEE.includes(op.name);
-  const [rg, rf] = !melee ? [0.9, 0.70] : mode === 4 ? [0.9, 0.90] : mode === 1 ? [0.9, 0.40] : mode === 2 ? [0.5, 0.25] : [0, 0];   // 4：假设鳍一直被挡在入口不走、护盾不在，近战够得着 ×0.92 × 走到面前约 0.98 ≈ 0.90（假设，不是实测平均）
+  const [rg, rf] = !melee ? [0.9, mode === 4 ? 0.90 : 0.70] : mode === 4 ? [0.9, 0.90] : mode === 1 ? [0.9, 0.40] : mode === 2 ? [0.5, 0.25] : [0, 0];   // 4：假设鳍一直被挡在入口不走、护盾不在，近战够得着 ×0.92 × 走到面前约 0.98 ≈ 0.90（假设，不是实测平均）
   const tr = (SMALL_TR[op.name] || [0, 0])[state[op.id].ver ? 1 : 0];
   return gun ? rg * (0.2 + 0.8 * tr) : rf;
 }
