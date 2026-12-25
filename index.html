@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.92</title>
+<title>卫戍协议 DPS 计算器 v1.93</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -57,9 +57,9 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.92</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.92</span></h1>
-  <div class="sub">28 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；打开时防御、法抗都是 0（木桩），先选 Boss 再看 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
+  <small>ARKNIGHTS / 卫戍协议 · v1.93</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.93</span></h1>
+  <div class="sub">28 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；默认第 15 轮 · 械（防御 600、法抗 30），设置会记在本机浏览器里 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
 </header>
 
 <div class="glob">
@@ -74,6 +74,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label class="toggle"><input type="checkbox" id="a50"> 突袭≥50 层（全队攻速+50）</label>
   <label class="toggle"><input type="checkbox" id="synclayers" checked> 层数一致化</label>
   <label class="toggle"><input type="checkbox" id="cmode"> 对照模式（勾选显示变化%）</label>
+  <button id="reset-all" class="sk-btn" title="清掉记在本机浏览器里的设置，回到打开时的默认值">恢复默认</button>
   <label>Boss 预设 <select id="boss" style="min-width:190px"></select><span class="sub" style="margin-left:4px">4 人终极难度（生命×4）</span></label>
 </div>
 <div class="glob" id="team-glob">
@@ -951,7 +952,10 @@ function initBossSelect() {
   const sel = byId('boss');
   sel.innerHTML = '<option value="-1">自定义</option>' +
     BOSSES.map((b, i) => '<option value="' + i + '">' + b.name + '</option>').join('');
-  sel.value = '-1';
+  // v1.93：默认第 15 轮 · 假想敌：械（以前是防御、法抗都为 0 的木桩）
+  const di = BOSSES.findIndex(b => b.name === '第15轮 · 假想敌：械');
+  sel.value = String(di);
+  if (di >= 0) { byId('enemy-hp').value = BOSSES[di].hp; byId('enemy-def').value = BOSSES[di].def; byId('enemy-res').value = BOSSES[di].res; }
   sel.onchange = () => {
     const i = Number(sel.value);
     if (!(i >= 0) || !BOSSES[i]) return;
@@ -1081,6 +1085,9 @@ function render() {
   cpane.id = 'p-cmp';
   cpane.innerHTML = `<div class="panel"><h2>对比 · 28 个干员周期 DPS</h2>
     <p class="sub">按每个干员页当前的勾选 + 该页层数 / 敌人属性计算；顶部「层数一致化」可切换各页层数是否联动。点任意行可跳到该干员页。</p>
+    <div class="sk-bar"><button class="sk-btn" id="cmp-elite">全部设为精锐</button><button class="sk-btn" id="cmp-init">全部设为普通</button>
+      <span class="sub" style="margin-left:8px">把</span><select id="cmp-eqsrc">${OPS.map(o => `<option value="${o.id}">${o.name}</option>`).join('')}</select><span class="sub">的装备</span><button class="sk-btn" id="cmp-eqall">套到全部干员</button>
+      <span class="sub">（只有 2 个装备栏的干员取前 2 件；普通 4 栏、精锐 6 栏的取对应件数）</span></div>
     <div id="cmp-list"></div>
     <p class="sub" id="cmp-note" style="margin-top:10px"></p></div>`;
   panes.append(cpane);
@@ -1383,6 +1390,7 @@ function update(op) {
     '<p style="margin:3px 0;color:#6f7f96">※ 面板只乘攻击类盟约（卡西米尔 / 伊比利亚 / 莱塔尼亚 / 乌萨斯 / 精准 / 炎 / 突袭）与干员自身加成；灵巧、叙拉古只加攻速，维多利亚、谢拉格是增伤，奥术是附加伤害，都不进面板。</p>' +
     '<p style="margin:3px 0;color:#6f7f96">※ v1.87 前提：卡西米尔加攻按叠满算；精准狙击镜按站得出 3 格一直生效；增伤类倍率先减防御再乘；首领单段 30 万上限、队友增益、铳鳍小体型见顶部「队友与首领」。首领打赢会提前结算，按 120 秒算的是打满时间的平均。出手间隔按帧（0.05 秒）取整，所以攻速多一点有时反而略慢，不是错。</p>';
   drawChart(op);
+  saveSoon();
 }
 
 /* ===== 曲线 ===== */
@@ -1476,7 +1484,77 @@ byId('cmode').onchange = () => {
   if (!byId('cmode').checked) OPS.forEach(o => { const el = byId(o.id + '-delta'); if (el) el.textContent = ''; });
 };
 
+/* ===== v1.93 记住设置（存在本机浏览器 localStorage；读不了或缺字段就用默认） ===== */
+const SAVE_KEY = 'ws-calc-settings', EQK6 = ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'];
+const GLOB_IDS = ['enemy-def', 'enemy-res', 'enemy-hp', 'boss', 'p3', 'a3', 'j2', 'j5', 'k6', 'a50', 'synclayers', 'cmode', 'cap30',
+  't-sv', 't-lisa', 't-mw', 't-mwatk', 't-zx', 't-zxatk', 't-yx', 't-m3', 't-ice', 't-yela', 't-small'];
+let _saveT = null, _loading = false;
+function saveSoon() { if (_loading) return; clearTimeout(_saveT); _saveT = setTimeout(saveAll, 300); }
+function saveAll() {
+  try {
+    const g = {}; GLOB_IDS.forEach(id => { const el = byId(id); if (el) g[id] = el.type === 'checkbox' ? el.checked : el.value; });
+    const o = {};
+    OPS.forEach(op => { const st = state[op.id], eq = {}; EQK6.forEach(k => { eq[k] = st[k] || 0; eq[k + 'Adv'] = !!st[k + 'Adv']; });
+      o[op.id] = { on: st.on, L: st.L, x: st.x, ver: !!st.ver, sk: st.sk, m: st.m, swift: st.swift, eq }; });
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, g, o, active: activeOpId }));
+  } catch (e) { /* 浏览器不让存就算了 */ }
+}
+function syncDom(op) {                          // 把 state 刷到这一页的控件上
+  const st = state[op.id], set = (id, f) => { const el = byId(id); if (el) f(el); };
+  KEYS.forEach(k => { set(`${op.id}-c-${k}`, el => el.checked = !!st.on[k]); set(`${op.id}-n-${k}`, el => el.value = st.L[k]); set(`${op.id}-r-${k}`, el => el.value = st.L[k]); });
+  (op.extras || []).forEach(e => set(`${op.id}-x-${e.id}`, el => el.checked = !!st.x[e.id]));
+  set(`${op.id}-ver`, el => el.checked = !!st.ver);
+  set(`${op.id}-swift`, el => el.checked = !!st.swift);
+  (op.skills || []).forEach(k => set(`${op.id}-sk-${k.id}`, el => el.classList.toggle('active', k.id === st.sk)));
+  (op.modes || []).forEach(g => g.opts.forEach(o => set(`${op.id}-m-${g.key}-${o.id}`, el => el.classList.toggle('active', o.id === st.m[g.key]))));
+  EQK6.forEach((k, i) => { set(`${op.id}-eq${i ? i + 1 : ''}`, el => el.value = String(st[k] || 0)); set(`${op.id}-eqa${i ? i + 1 : ''}`, el => el.checked = !!st[k + 'Adv']); });
+  set(op.id + '-eqd', el => el.textContent = '');
+}
+function loadAll() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; }
+  if (!d || d.v !== 1 || typeof d !== 'object') return;
+  _loading = true;
+  try {
+    const g = d.g || {};
+    GLOB_IDS.forEach(id => {
+      const el = byId(id), v = g[id]; if (!el || v === undefined) return;
+      if (el.type === 'checkbox') { if (typeof v === 'boolean') el.checked = v; }
+      else if (el.tagName === 'SELECT') { if ([...el.options].some(o => o.value === String(v))) el.value = String(v); }
+      else if (Number.isFinite(Number(v))) el.value = String(Number(v));
+    });
+    OPS.forEach(op => {
+      const s = (d.o || {})[op.id]; if (!s || typeof s !== 'object') return;
+      try {
+        const st = state[op.id];
+        KEYS.forEach(k => { if (s.on && typeof s.on[k] === 'boolean') st.on[k] = s.on[k]; if (s.L && Number.isFinite(Number(s.L[k]))) st.L[k] = clamp(s.L[k], 0, 999); });
+        (op.extras || []).forEach(e => { if (s.x && typeof s.x[e.id] === 'boolean') st.x[e.id] = s.x[e.id]; });
+        if (typeof s.ver === 'boolean') st.ver = s.ver;
+        if (op.skills && op.skills.some(k => k.id === s.sk)) st.sk = s.sk;
+        (op.modes || []).forEach(g2 => { if (s.m && g2.opts.some(o => o.id === s.m[g2.key])) st.m[g2.key] = s.m[g2.key]; });
+        if (!op.swift && typeof s.swift === 'boolean') st.swift = s.swift;
+        const n = op.slots ? 6 : 2;
+        EQK6.slice(0, n).forEach(k => { const v = Number(s.eq && s.eq[k]); if (Number.isInteger(v) && v >= 0 && v <= EQUIPS.length) { st[k] = v; st[k + 'Adv'] = !!(s.eq && s.eq[k + 'Adv']); } });
+      } catch (e) { /* 这一页按默认 */ }
+      syncDom(op);
+    });
+    if (d.active && opMap[d.active]) openOp(d.active);
+  } catch (e) { /* 读档出错：保留默认 */ }
+  _loading = false;
+  refreshAll();
+}
+byId('reset-all').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} _loading = true; location.reload(); };
+
 initBossSelect();
 render();
+// 对比页按钮
+byId('cmp-elite').onclick = () => { OPS.forEach(op => { state[op.id].ver = true; syncDom(op); }); refreshAll(); };
+byId('cmp-init').onclick = () => { OPS.forEach(op => { state[op.id].ver = false; syncDom(op); }); refreshAll(); };
+byId('cmp-eqall').onclick = () => {
+  const src = state[byId('cmp-eqsrc').value]; if (!src) return;
+  OPS.forEach(op => { const st = state[op.id]; EQK6.forEach((k, i) => { const ok = i < (op.slots ? 6 : 2); st[k] = ok ? (src[k] || 0) : 0; st[k + 'Adv'] = ok ? !!src[k + 'Adv'] : false; }); syncDom(op); });
+  refreshAll();
+};
+loadAll();
 </script>
 </html>
