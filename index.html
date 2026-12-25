@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v1.90</title>
+<title>卫戍协议 DPS 计算器 v1.92</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -57,8 +57,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v1.90</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.90</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v1.92</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v1.92</span></h1>
   <div class="sub">28 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；打开时防御、法抗都是 0（木桩），先选 Boss 再看 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
 </header>
 
@@ -383,7 +383,7 @@ const OPS = [
     use: ['yan', 'vic', 'assault', 'precise', 'ling', 'she', 'arc'],
     defaultOn: ['yan', 'vic'],
     swift: true,                       // 天生迅捷干员：默认回技力，不显示勾选框
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'burst', label: '一直爆条（元素爆发期间：法抗 −20、每 10 秒一次天赋爆发、技能额外元素伤害）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const on = !!s._x.burst;
       _resCut = on ? 20 : 0;   // 灼燃爆条：10 秒内敌方法抗 -20
@@ -402,7 +402,7 @@ const OPS = [
         dphN: applyRes(atk * brk * d.dmgMult) + arcExtra(arcSegs, atk), dphS: perShot + arcExtra(arcSegs, skAtk) };
     },
     formula: ['面板 = 779 × (1 + 攻击类盟约% + 熔点引爆10%)；技能3 攻击力 +70%（4级）/+85%（7级），同一括号相加',
-      '技能3：间隔 -1.3（1.6→0.3s）、18/21 发；爆条时额外 60%/70% 元素、每 10s 一次天赋 350%（初始）/420%（精锐）攻 + 7000 元素；精锐 X 模组：爆条后 +10% 攻、对爆发中敌人伤害 ×1.1（⚠ 页面没有「一直爆条」开关，爆条相关的部分数字里都没算；带灼燃维式重锤也不触发她自己的爆条）',
+      '技能3：间隔 -1.3（1.6→0.3s）、18/21 发；爆条时额外 60%/70% 元素、每 10s 一次天赋 350%（初始）/420%（精锐）攻 + 7000 元素；精锐 X 模组：爆条后 +10% 攻、对爆发中敌人伤害 ×1.1（勾「一直爆条」才算爆条相关的部分；默认不勾）',
       '灼燃爆条：10 秒内敌方法抗 -20（直接加算）、立即 7000 元素伤害；爆条期间烛煌法伤部分吃这 -20',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；主攻 1 段，爆条时元素 70% 再 1 段（共 2 段）',
       '天生迅捷干员：技能结束概率回技力默认生效（页面不显示迅捷勾选框）'] },
@@ -410,7 +410,7 @@ const OPS = [
     use: ['yan', 'assault', 'precise', 'ling', 'she', 'arc'],
     defaultOn: ['yan'],
     auto: true,   // 蓝毒/仇白/真言：攻击回复、自动触发，不受 2.2s 限制
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'bound', label: '目标被束缚/停顿（入隙：每下额外 40% 法术伤害）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['仇白'] ? VER['仇白'][s._ver ? 'elite' : 'init'].atk : 778) * (1 + d.atkBonus);
       const ni = interval20(1.3, d.aspd, 3);
@@ -424,12 +424,12 @@ const OPS = [
       return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 5, dur: 0, atk, regen: 1 / ni, ni, atkRec: true };
     },
     formula: ['面板 = 778 × (1 + 攻击类盟约%)',
-      '普攻：物理 100% + 模组附加 10%（预计算，不触发奥术）+ 入隙 40%（束缚/停顿，⚠ 页面没有开关，数字里没算）；留羽：每 5 次攻击触发 240% 法伤（攻击回复）',
+      '普攻：物理 100% + 模组附加 10%（预计算，不触发奥术）+ 入隙 40%（束缚/停顿，勾选才算，默认不勾）；留羽：每 5 次攻击触发 240% 法伤（攻击回复）',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)；一轮 6 段（4 次普攻×1 段 + 留羽 2 段；模组 10% 附加不触发）'] },
   { id: 'pp', name: '佩佩', color: '#ff8fab',
     use: ['yan', 'sargon', 'assault', 'precise', 'ling', 'she', 'arc'],
     defaultOn: ['sargon'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'splash', label: '溅射范围内 ≥3 名敌人（精锐 X 模组：攻击力 115%；打首领单体时别勾）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['佩佩'] ? VER['佩佩'][s._ver ? 'elite' : 'init'].atk : 1307) * (1 + d.atkBonus + 0.16); // 弥漫莲香：近卫 +16%
       const ni = interval20(1.8, d.aspd, 3);
@@ -450,7 +450,7 @@ const OPS = [
     },
     formula: ['面板 = 1307 × (1 + 攻击类盟约% + 弥漫莲香16%)',
       '技能：40s、攻击力 +150%/+180%、每次攻击再 +13%/+16%（最多 4 层），都与攻击类盟约同括号相加；萨尔贡按钮给 +300 攻速',
-      '精锐 X 模组「溅射 ≥3 名敌人时攻击力 115%」：打首领按单体，没算',
+      '精锐 X 模组「溅射 ≥3 名敌人时攻击力 115%」：勾选才算，默认不勾（打首领是单体）',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)，1 段/次攻击'] },
   { id: 'zy', name: '真言', color: '#a0e7e5', ownBreak: () => true,
     use: ['sargon', 'assault', 'precise', 'ling', 'she', 'arc'],
@@ -479,7 +479,7 @@ const OPS = [
   { id: 'sn', name: '圣聆初雪', color: '#c8b6ff',
     use: ['she', 'assault', 'precise', 'ling', 'arc'],
     defaultOn: ['she'],
-    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    extras: [{ id: 'crowd', label: '敌人多（精锐 Y 模组：最高 +15%；打首领单体时别勾）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期攻击 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
     compute(s, d) {
       const atk = (VER['圣聆初雪'] ? VER['圣聆初雪'][s._ver ? 'elite' : 'init'].atk : 931) * (1 + d.atkBonus + SV(0.35, 0.70)); // 群山俯首 +35%/+70% 攻
       const si = interval20(2.0, d.aspd + 30, 3); // 技能 +30 攻速
@@ -490,7 +490,7 @@ const OPS = [
       return { normalDPS: 0, skillDPS: (hit + arcExtra(1, atk)) * hits / 35, initSP: SV(30, 35), costSP: SV(56, 53), dur: 35, atk, nh: hits };
     },
     formula: ['面板 = 931 × (1 + 攻击类盟约% + 技能70%)；技能伤害 × 谢拉格增伤',
-      '阵术士：非技能期不攻击（真空期 0）；技能 35s、+30 攻速、每次 210% 法伤、无视 10 法抗；Y 模组「敌人越多最高 +15%」打首领按单体，没算',
+      '阵术士：非技能期不攻击（真空期 0）；技能 35s、+30 攻速、每次 210% 法伤、无视 10 法抗；Y 模组「敌人越多最高 +15%」：勾选才算，默认不勾（打首领是单体）',
       '奥术：每段独立附加 攻击力×(20%+0.4%/层)，1 段/次攻击'] },
   { id: 'kx', name: '空弦', color: '#8ecae6',
     use: ['precise', 'assault', 'ling', 'she', 'yan', 'us', 'arc'],
