@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v2.06</title>
+<title>卫戍协议 DPS 计算器 v2.07</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -64,8 +64,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v2.06</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v2.06</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v2.07</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v2.07</span></h1>
   <div class="sub">29 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；默认第 15 轮 · 械（防御 600、法抗 30），设置会记在本机浏览器里 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
 </header>
 
@@ -85,7 +85,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label>Boss 预设 <select id="boss" style="min-width:190px"></select><span class="sub" style="margin-left:4px">4 人终极难度（生命×4）</span></label>
 </div>
 <div class="glob" id="team-glob">
-  <b style="color:#77dcc6">队友与首领（v2.06）</b>
+  <b style="color:#77dcc6">队友与首领（v2.07）</b>
   <label class="toggle" title="首领单次受到的伤害 ≥ 300,000 时这一段作废；主伤害作废时这一下的奥术、骨刀等附加也不触发（本地战斗模拟）"><input type="checkbox" id="cap30" checked> 首领单段 30 万上限</label>
   <label class="toggle" title="六个首领自己的机制（官方敌人数据，同训练环境第二十五档）：首领开战后 3.35 秒（胄、管 3.45 秒）才出现，从出现算起；械 0–28（从出现算是 24.65 秒）、77–97 秒全部伤害减半，28–75、97–120 秒两械之间攻速 −100（面板最低 20）；茧 28–53、83–108 秒酸雨攻速 −50，掉到 75%/50%/25% 血各 15 秒 80% 闪避物理法术；胄低于 20% 血物理法术减半；管低于 50% 血 10% 闪避。闪避掉主伤害时奥术附伤不触发。跟着血量走的几条要填右边的整队每秒伤害"><input type="checkbox" id="t-bossm" checked> 首领机制</label>
   <label title="整队每秒伤害（单人局的首领血量；四人局把四人合计 ÷ 4）：用来推首领什么时候掉过血线（茧、胄、管）、几秒打死（首领机制、魔王和浊心的鼓舞只算到打死为止，同训练环境第二十九档）和贝洛内天赋的平均增伤。不填 = 这几条没算、贝洛内按首领被打空算；假设整队的伤害构成（真伤、奥术占比）和当前干员一样">整队每秒伤害 <input type="number" id="t-team" value="" min="0" max="99999999" placeholder="不填" style="width:90px"> <span class="sub">四人局填合计 ÷ 4</span></label>
@@ -112,7 +112,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label title="队友身上的不融冰件数（进阶算 2 件，两件普通合一件进阶）：每段伤害 12%/20% 给 1.5 秒寒冷；持有人每秒几段由你填（没有站位和队友数据，这里不估）">队友不融冰 <input type="number" id="t-ice" value="0" min="0" max="20" style="width:46px"> 件，持有人每秒 <input type="number" id="t-icehit" value="1" min="0" max="30" step="0.1" style="width:50px"> 段</label>
   <label title="耶拉 2 技能：自己和 2 个浮游单元每段 15%（普通）/20%（精锐）给 2.5 秒寒冷，只在技能期，按她的技能表在 120 秒里数；她的攻速按 +0">耶拉 <select id="t-yela"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
   <label title="铳、鳍体型小。铳有小车时物理法术 ×0.2（真实伤害不减）。够得着的时间按官方攻击范围、首领走法算：近战按你站在首领面前最好的那一格，远程一直够得着（假设）；鳍：训练环境第二十六档起按整队站位逐步推算鳍会不会被挡住、谁够得着（挡不住时护盾 ×0.3），网页不知道整队怎么站，仍按开战后一直被挡住算（被挡住之前护盾还在，远程多吃约 2.9 秒 ×0.3），是上限，会偏高（训练环境整体约 −4%）。铳有小车时 30 万上限按 ×0.2 之后判。只在选铳、鳍时生效">铳、鳍 <select id="t-small"><option value="5">按官方范围和走法算</option><option value="0">不折算</option></select></label>
-  <span class="sub" style="flex-basis:100%">v2.06 同步训练环境第二十九档：训练环境估分改成「首领出现到打死这一段的平均每秒伤害」（120 秒打不死的照旧看 120 秒）；网页是单人，填了「整队每秒伤害」才知道几秒打死，首领机制和魔王、浊心斯卡蒂的鼓舞才只算到打死，不填按 120 秒；首领出现前的 3.35/3.45 秒不算；训练环境打鳍被挡住前的护盾 ×0.3 按时间走，网页没站位，仍按一直挡住算。此外：间隔、队友增益、寒冷、首领机制都按官方数据和技能表算，不再用照实测凑的系数（和以前比，误差可能变大，以机制为准）。没算：阿戈尔开战吞噬、狙击镜站不站得出 3 格（按一直生效，假设）、玛恩纳给卡西米尔队友的真伤、莎草给技力、深巡攻速、荒芜拉普兰德给叙拉古技力和攻速、独行、组合件自动合成（自己选合成后的装备）、寒檀和极光的寒冷、3 坚守脆弱、6 乌萨斯 / 萨尔贡 / 炎的特效、灼燃爆发伤害、初雪低血脆弱；没查清、先不算：瑕光给受击回复技能回技力、帕拉斯 / 安哲拉 / 斯卡蒂 / 波登可 / 蕾缪安给特定干员的增益（这 28 人里没人吃得到）、警棍认不认沉默麻痹；v2.04 没算：新约能天使给队友的加攻和被队友弹药触发的轰炸、狙击镜「正好 3 格不生效」和打鳍时后排够不着 3 格（网页没有站位，仍按站得出 3 格、一直生效）；v2.03 没算：打鳍挡不住（要整队站位）、队友自己的回技力装备缩短他们的技能周期（网页不知道队友带什么）；照训练环境写法、注明没查清：斥罪连放时「重启后只等冷却」、雪猎打空后装填约 1.65 秒、维娜精锐「首领不由她挡」攻速 +8 是站位假设</span>
+  <span class="sub" style="flex-basis:100%">v2.07：鼓舞和首领机制用同一个打死时间；蕾缪安补天赋加攻、弹药 +1，3 技能单 Boss 只挨 1 下（默认改 2 技能），3 技能期间按官方停止攻击（建表程序没停，差 1%–6%）。v2.06 同步训练环境第二十九档：训练环境估分改成「首领出现到打死这一段的平均每秒伤害」（120 秒打不死的照旧看 120 秒）；网页是单人，填了「整队每秒伤害」才知道几秒打死，首领机制和魔王、浊心斯卡蒂的鼓舞才只算到打死，不填按 120 秒；首领出现前的 3.35/3.45 秒不算；训练环境打鳍被挡住前的护盾 ×0.3 按时间走，网页没站位，仍按一直挡住算。此外：间隔、队友增益、寒冷、首领机制都按官方数据和技能表算，不再用照实测凑的系数（和以前比，误差可能变大，以机制为准）。没算：阿戈尔开战吞噬、狙击镜站不站得出 3 格（按一直生效，假设）、玛恩纳给卡西米尔队友的真伤、莎草给技力、深巡攻速、荒芜拉普兰德给叙拉古技力和攻速、独行、组合件自动合成（自己选合成后的装备）、寒檀和极光的寒冷、3 坚守脆弱、6 乌萨斯 / 萨尔贡 / 炎的特效、灼燃爆发伤害、初雪低血脆弱；没查清、先不算：瑕光给受击回复技能回技力、帕拉斯 / 安哲拉 / 斯卡蒂 / 波登可 / 蕾缪安给特定干员的增益（这 28 人里没人吃得到）、警棍认不认沉默麻痹；v2.04 没算：新约能天使给队友的加攻和被队友弹药触发的轰炸、狙击镜「正好 3 格不生效」和打鳍时后排够不着 3 格（网页没有站位，仍按站得出 3 格、一直生效）；v2.03 没算：打鳍挡不住（要整队站位）、队友自己的回技力装备缩短他们的技能周期（网页不知道队友带什么）；照训练环境写法、注明没查清：斥罪连放时「重启后只等冷却」、雪猎打空后装填约 1.65 秒、维娜精锐「首领不由她挡」攻速 +8 是站位假设</span>
 </div>
 
 <nav class="tabs" id="tabs"></nav>
@@ -785,7 +785,7 @@ const OPS = [
   { id: 'lm', name: '蕾缪安', color: '#f4a261', use: ['precise', 'swift', 'assault', 'yan', 'ling', 'vic', 'she', 'arc'],
     defaultOn: ['precise', 'swift'],
     swift: true,                       // 本人是迅捷干员
-    skills: [{ id: 1, label: 'S1 重逢问候' }, { id: 2, label: 'S2' }, { id: 3, label: 'S3 礼炮·强制追思' }], skillDef: 3,
+    skills: [{ id: 1, label: 'S1 重逢问候' }, { id: 2, label: 'S2' }, { id: 3, label: 'S3 礼炮·强制追思' }], skillDef: 2,   // v2.07：S3 单 Boss 只挨 1 下以后 S2 最高（建表程序也挑 S2），默认改 S2
     extras: [{ id: 'lmwant', label: '天赋：Boss 已被通缉（受她的伤害 ×1.18，先减防御再乘）' },
       { id: 'kaz6', label: '6 卡西米尔（部署后、开技能后 30 秒内每段附带 55% 真伤）' }, { id: 'sira6', label: '6 叙拉古（隐匿期间及之后 10 秒，每段 3% 概率 5000+50×层 真伤）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }, { id: 'i6', label: '6 伊比利亚（伊比利亚持续伤害 ×2）' }],
     defaultX: ['lmwant'],
@@ -794,7 +794,8 @@ const OPS = [
       const b0 = VER['蕾缪安'] ? VER['蕾缪安'][s._ver ? 'elite' : 'init'].atk : 1373;
       const lay = ((s._on && s._on.precise) ? s.precise : 0) + ((s._on && s._on.swift) ? s.swift : 0);
       const trait = SV(0.01, 0.02) * Math.floor(lay / 5);         // 作战特质：精准+迅捷每 5 层 +1%/+2% 攻
-      const atk = b0 * (1 + d.atkBonus + trait);
+      const tal = SV(0.10 * 100 / 120, 0.18 * 105 / 120);           // v2.07 天赋：在场 20/15 秒后攻击 +10%/+18%，按 120 秒平均（同建表程序）
+      const atk = b0 * (1 + d.atkBonus + trait + tal);
       const want = s._x.lmwant ? 1.18 : 1;                        // 通缉：伤害 ×1.18（v2.05 第 117 条：官方 damage_scale，主伤害减完防御再乘，附加伤害不乘）
       const dm = d.dmgMult;
       const applyDefW = x => { const q = _dmgM; _dmgM = q * want; const v = applyDef(x * want); _dmgM = q; return v; };
@@ -803,23 +804,24 @@ const OPS = [
       const normalDPS = (applyDefW(atk * dm) + arcExtra(1, atk)) / ni;
       const dphN = applyDefW(atk * dm) + arcExtra(1, atk);
       if (s._sk === 1) {
-        // S1（攻击回复/自动）：5 发，每发攻击力提升至 165%/180%
+        // S1（攻击回复/自动）：5/6 发（v2.07：天赋弹药 +1，共 6/7 发，同建表程序），每发攻击力提升至 165%/180%
         const per = applyDefW(atk * SV(1.65, 1.80) * dm) + arcExtra(1, atk);
-        return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: SV(11, 10), dur: 5 * ni, atk, regen: (1 + modSP) / ni, auto: true, ni, dphN, dphS: per, atkRec: true };
+        return { normalDPS, skillDPS: per / ni, initSP: 0, costSP: SV(11, 10), dur: SV(6, 7) * ni, atk, regen: (1 + modSP) / ni, auto: true, ni, dphN, dphS: per, atkRec: true };
       }
       if (s._sk === 2) {   // v2.05（第 116 条，同建表程序 v23）：S2 攻击 +40%/+50%，7/8 发各 355%/390%；每发瞄准 2.5/3 秒 + 发与发之间收尾 1.2 秒，不随攻速，共 24.7/32.4 秒；精锐模组每发多回 1 技力
-        const B = SV(7, 8), w = (B * SV(2.5, 3) + (B - 1) * 1.2) / B, a2 = b0 * (1 + d.atkBonus + trait + SV(0.40, 0.50)), per = applyDefW(a2 * SV(3.55, 3.90) * dm) + arcExtra(1, a2);
+        const B = SV(7, 8), w = (B * SV(2.5, 3) + (B - 1) * 1.2) / B, a2 = b0 * (1 + d.atkBonus + trait + tal + SV(0.40, 0.50)), per = applyDefW(a2 * SV(3.55, 3.90) * dm) + arcExtra(1, a2);
         return { normalDPS, skillDPS: per / w, initSP: SV(8, 12), costSP: SV(37, 34), dur: B * w, atk: a2, regen: 1 + modSP / ni, ni, dphN, dphS: per, nh: B };
       }
-      // S3（自然回复/手动）：停止攻击，每 0.5 秒锁定 1 次（5 发），结束时轰炸；单 Boss 按 5 次都锁 Boss、吃中心 360%/390%
+      // S3（自然回复/手动）：停止攻击，每 0.5 秒锁定 1 次（5 发 + 天赋 1 发，第一次开技能时已在场 20 秒以上），结束时轰炸中心 360%/390%
+      // v2.07：官方 limited_hit_time = 1，同一个敌人一次技能只挨一下轰炸，单 Boss 只算 1 下（同建表程序；以前按 5 下都打 Boss，高约 1–2 倍）
       const per = applyDefW(atk * SV(3.60, 3.90) * dm) + arcExtra(1, atk);
-      return { normalDPS, skillDPS: 5 * per / 2.5, initSP: SV(26, 29), costSP: SV(45, 42), dur: 2.5, atk, regen: 1 + modSP / ni, ni, dphN, dphS: per };
+      return { normalDPS, skillDPS: per / 3, initSP: SV(26, 29), costSP: SV(45, 42), dur: 3, atk, regen: 1 + modSP / ni, ni, dphN, dphS: per };
     },
     formula: ['面板 = ' + VER['蕾缪安'].init.atk + '（初始）/ ' + VER['蕾缪安'].elite.atk + '（精锐，Y 模组 3 级）× (1 + 攻击类盟约% + 作战特质：精准+迅捷每 5 层 +1%/+2%)，攻击间隔 2.7 秒',
       '天赋：Boss（领袖）在拉特兰干员范围内 8 秒后被通缉，受蕾缪安伤害 ×1.18（官方 damage_scale：主伤害减完防御再乘，附加伤害不乘，默认开）；S2：攻击 +40%/+50%，7/8 发各 355%/390%，每发瞄准 2.5/3 秒、发间收尾 1.2 秒，不随攻速；Y 模组：精锐时每次攻击额外 +1 技力',
-      'S1「重逢问候」（攻击回复，自动）：5 发，每发攻击力提升至 165%（4级）/180%（7级）；技力 0/11、0/10',
-      'S3「礼炮·强制追思」（自然回复，手动）：每 0.5 秒锁定 1 次共 5 次，结束时轰炸中心 360%/390%；技力 26/45、29/42',
-      '估计：S3 单 Boss 按 5 次锁定都落在 Boss 身上、都吃中心伤害；作战特质按生效计',
+      '天赋：在场 20 秒（精锐 15 秒）后攻击 +10%/+18%，按 120 秒平均 +8.3%/+15.8%；弹药类技能弹药 +1', 'S1「重逢问候」（攻击回复，自动）：5 发 + 天赋 1 发，每发攻击力提升至 165%（4级）/180%（7级）；技力 0/11、0/10',
+      'S3「礼炮·强制追思」（自然回复，手动）：停止攻击，每 0.5 秒锁定 1 次共 6 次（含天赋 1 发），结束时轰炸中心 360%/390%；同一个敌人只挨一下（官方 limited_hit_time = 1），单 Boss 每次技能 1 下；技力 26/45、29/42',
+      '估计：S3 轰炸按打中心算；作战特质按生效计',
       '奥术：每段独立附加；每发 1 段'] },
 
   { id: 'hh', name: '霍尔海雅', color: '#6fd3b5', use: ['arc', 'precise', 'assault', 'yan', 'ling', 'vic', 'she'],
@@ -1239,8 +1241,10 @@ function encFlat(src, a, b) {   // v2.06（第二十九档第 125、126 条）�
 }
 const BOSS_OPEN = { '胄': 3.45, '管': 3.45, '铳': 3.35, '械': 3.35, '茧': 3.35, '鳍': 3.35 };   // v2.06（第 122 条）：首领开战后几秒才出现（本地战斗模拟读到第 67/69 帧；由哪个官方字段决定没查清），出现前打不到、也不算进时间
 function bossOpen() { return bmR15() ? (BOSS_OPEN[bmKey()] || 0) : 0; }
+let _killT = null;   // v2.07：calc 里用首领机制算出的打死时间回代给鼓舞（同一个时间）
 function killEnd() {   // v2.06（第 121、123 条）：填了整队每秒伤害时首领几秒被打死（从开战算，最多 120）；首领机制开着时算上械减半、血线减伤
   const D = teamDPS(), k = bmKey(); if (!(D > 0) || !BOSS_HP6[k] || !bmR15()) return NC_TM;
+  if (_killT != null) return _killT;
   const s = bmOn() ? bmSpec(k) : { sp: [], tg: [] }, d = D * (k === '铳' ? 0.2 : 1);
   bmSim(BOSS_HP6[k], s.sp, s.tg, (z, q) => d * (z === 'half' ? 0.5 : 1) * q, bossOpen()); return bmSim.end;
 }
@@ -1414,7 +1418,14 @@ function calcMix(op) {   // v2.00 队友圣聆初雪 2 技能：开着（普通 
   const p = cx === 2 ? 0.30 : 0.233; _cxOn = cx; const a = calcInner(op); _cxOn = 0; const b = calcInner(op);
   b.cyc = p * a.cyc + (1 - p) * b.cyc; return b;
 }
-function calc(op) { calcB.note = ''; return calcB(op, calcMix(op)); }
+function calc(op) {   // v2.07：填了整队每秒伤害又带魔王、浊心时，鼓舞用的打死时间取首领机制那边算出的（含械、茧减速），重复到不变
+  calcB.note = ''; let r = calcB(op, calcMix(op));
+  if (r.bmT && (+byId('t-mw').value || +byId('t-zx').value)) {
+    for (let i = 0; i < 6; i++) { const T = r.bmT; _killT = T; calcB.note = ''; r = calcB(op, calcMix(op)); if (!r.bmT || Math.abs(r.bmT - T) < 0.05) break; }
+    _killT = null;
+  }
+  return r;
+}
 function calcInner(op) {
   const st = state[op.id], n = ALTS[op.id] || 1, pick = st.m && st.m.alt !== undefined ? st.m.alt : 'auto';
   if (n > 1 && pick === 'auto') {
