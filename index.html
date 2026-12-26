@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v2.05</title>
+<title>卫戍协议 DPS 计算器 v2.06</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -64,8 +64,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v2.05</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v2.05</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v2.06</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v2.06</span></h1>
   <div class="sub">29 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；默认第 15 轮 · 械（防御 600、法抗 30），设置会记在本机浏览器里 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
 </header>
 
@@ -85,14 +85,14 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label>Boss 预设 <select id="boss" style="min-width:190px"></select><span class="sub" style="margin-left:4px">4 人终极难度（生命×4）</span></label>
 </div>
 <div class="glob" id="team-glob">
-  <b style="color:#77dcc6">队友与首领（v2.05）</b>
+  <b style="color:#77dcc6">队友与首领（v2.06）</b>
   <label class="toggle" title="首领单次受到的伤害 ≥ 300,000 时这一段作废；主伤害作废时这一下的奥术、骨刀等附加也不触发（本地战斗模拟）"><input type="checkbox" id="cap30" checked> 首领单段 30 万上限</label>
-  <label class="toggle" title="六个首领自己的机制（官方敌人数据，同训练环境第二十五档）：械 0–28、77–97 秒全部伤害减半，28–75、97–120 秒两械之间攻速 −100（面板最低 20）；茧 28–53、83–108 秒酸雨攻速 −50，掉到 75%/50%/25% 血各 15 秒 80% 闪避物理法术；胄低于 20% 血物理法术减半；管低于 50% 血 10% 闪避。闪避掉主伤害时奥术附伤不触发。跟着血量走的几条要填右边的整队每秒伤害"><input type="checkbox" id="t-bossm" checked> 首领机制</label>
-  <label title="整队每秒伤害（单人局的首领血量；四人局把四人合计 ÷ 4）：用来推首领什么时候掉过血线（茧、胄、管）和贝洛内天赋的平均增伤。不填 = 这几条没算、贝洛内按首领被打空算；假设整队的伤害构成（真伤、奥术占比）和当前干员一样">整队每秒伤害 <input type="number" id="t-team" value="" min="0" max="99999999" placeholder="不填" style="width:90px"> <span class="sub">四人局填合计 ÷ 4</span></label>
+  <label class="toggle" title="六个首领自己的机制（官方敌人数据，同训练环境第二十五档）：首领开战后 3.35 秒（胄、管 3.45 秒）才出现，从出现算起；械 0–28（从出现算是 24.65 秒）、77–97 秒全部伤害减半，28–75、97–120 秒两械之间攻速 −100（面板最低 20）；茧 28–53、83–108 秒酸雨攻速 −50，掉到 75%/50%/25% 血各 15 秒 80% 闪避物理法术；胄低于 20% 血物理法术减半；管低于 50% 血 10% 闪避。闪避掉主伤害时奥术附伤不触发。跟着血量走的几条要填右边的整队每秒伤害"><input type="checkbox" id="t-bossm" checked> 首领机制</label>
+  <label title="整队每秒伤害（单人局的首领血量；四人局把四人合计 ÷ 4）：用来推首领什么时候掉过血线（茧、胄、管）、几秒打死（首领机制、魔王和浊心的鼓舞只算到打死为止，同训练环境第二十九档）和贝洛内天赋的平均增伤。不填 = 这几条没算、贝洛内按首领被打空算；假设整队的伤害构成（真伤、奥术占比）和当前干员一样">整队每秒伤害 <input type="number" id="t-team" value="" min="0" max="99999999" placeholder="不填" style="width:90px"> <span class="sub">四人局填合计 ÷ 4</span></label>
   <label title="凛御银灰 3 技能：脆弱 20%（普通）/ 25%（精锐），每下 2 秒、出手 1.2 秒，技能期一直有；按他的技能表在 120 秒里数开着的时间（技力 55、初始 39/42、持续 48 秒）。和铃兰、溯光星源、灵知的脆弱同一类：各时刻取最高，不相乘">凛御银灰 <select id="t-sv"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
   <label title="铃兰：每次攻击让敌人停顿 0.8 秒（实际多 2 帧），停顿的敌人 23% 脆弱；覆盖 = 停顿 ÷ 她的出手间隔（基础 1.9 秒，官方逐人间隔表）。精锐模组 +4 攻速；1 技能期间 +10/+15 攻速，按她的技能表在 120 秒里数">铃兰 <select id="t-lisa"><option value="-1">不带</option><option value="0:0">普通，攻速 +0</option><option value="0:100">普通，攻速 +100</option><option value="1:0">精锐，攻速 +0</option><option value="1:100">精锐，攻速 +100</option><option value="1:200">精锐，攻速 +200</option></select></label>
-  <label title="魔王 2 技能：给其他队友加「魔王面板 × 80%」（普通 × 65%）的固定攻击；按她的技能表在 120 秒里数开着的时间（技力 35、初始 10/5、持续 35 秒；5 绝技只给精锐）；主力都在范围内（用户定）。面板填她自己的（精锐模组 +8% 攻击算在面板里）">魔王 <select id="t-mw"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select> 面板 <input type="number" id="t-mwatk" value="3000" min="0" max="99999" style="width:70px"></label>
-  <label title="浊心斯卡蒂 2 技能鼓舞：她面板 × 45%（普通 30%），第一次攒满（技力 64/66）后持续到结束；假设你站在她的攻击范围里。海嗣没算">浊心斯卡蒂 <select id="t-zx"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select> 面板 <input type="number" id="t-zxatk" value="3000" min="0" max="99999" style="width:70px"></label>
+  <label title="魔王 2 技能：给其他队友加「魔王面板 × 80%」（普通 × 65%）的固定攻击；按她的技能表数开着的时间（技力 35、初始 10/5、持续 35 秒；5 绝技只给精锐）；只数首领出现到打死这一段（填了整队每秒伤害才知道几秒打死，不填就到 120 秒），很快打死的阵容吃不到；和浊心斯卡蒂一起带时各时刻取加得多的那个，不相加；主力都在范围内（用户定）。面板填她自己的（精锐模组 +8% 攻击算在面板里）">魔王 <select id="t-mw"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select> 面板 <input type="number" id="t-mwatk" value="3000" min="0" max="99999" style="width:70px"></label>
+  <label title="浊心斯卡蒂 2 技能鼓舞：她面板 × 45%（普通 30%），第一次攒满（技力 64/66）后持续到结束，很快打死的阵容吃不到；和魔王一起带时取加得多的那个，不相加；假设你站在她的攻击范围里。海嗣没算">浊心斯卡蒂 <select id="t-zx"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select> 面板 <input type="number" id="t-zxatk" value="3000" min="0" max="99999" style="width:70px"></label>
   <label class="toggle" title="引星棘刺：全员攻速 +5；站在连续 6 格以上直线道路上的再 +5。近战按 10 张图能放人的地面格子里道路占 28.1% 算（不能放人的地面算不算道路没查清），远程站高台没有"><input type="checkbox" id="t-yx"> 引星棘刺（攻速+5，近战再 +1.4）</label>
   <label title="Mon3tr：重构体周围 8 格攻击 +20%（假设你在里面）；治疗后攻速 +22 持续 10 秒、一次治 3 人（假设你是其中之一、一直有伤可治），3 技能期间不治疗、之后还留 10 秒，按她的技能表在 120 秒里数">Mon3tr <select id="t-m3"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
   <label class="toggle" title="奥尔佳天赋：周围 8 格攻击 +5%，她自己打得到首领时再 +7%（假设你站在她周围、她打得到首领）；不给她自己"><input type="checkbox" id="t-olga"> 奥尔佳（攻击+12%）</label>
@@ -112,7 +112,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label title="队友身上的不融冰件数（进阶算 2 件，两件普通合一件进阶）：每段伤害 12%/20% 给 1.5 秒寒冷；持有人每秒几段由你填（没有站位和队友数据，这里不估）">队友不融冰 <input type="number" id="t-ice" value="0" min="0" max="20" style="width:46px"> 件，持有人每秒 <input type="number" id="t-icehit" value="1" min="0" max="30" step="0.1" style="width:50px"> 段</label>
   <label title="耶拉 2 技能：自己和 2 个浮游单元每段 15%（普通）/20%（精锐）给 2.5 秒寒冷，只在技能期，按她的技能表在 120 秒里数；她的攻速按 +0">耶拉 <select id="t-yela"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
   <label title="铳、鳍体型小。铳有小车时物理法术 ×0.2（真实伤害不减）。够得着的时间按官方攻击范围、首领走法算：近战按你站在首领面前最好的那一格，远程一直够得着（假设）；鳍：训练环境第二十六档起按整队站位逐步推算鳍会不会被挡住、谁够得着（挡不住时护盾 ×0.3），网页不知道整队怎么站，仍按开战后一直被挡住算（被挡住之前护盾还在，远程多吃约 2.9 秒 ×0.3），是上限，会偏高（训练环境整体约 −4%）。铳有小车时 30 万上限按 ×0.2 之后判。只在选铳、鳍时生效">铳、鳍 <select id="t-small"><option value="5">按官方范围和走法算</option><option value="0">不折算</option></select></label>
-  <span class="sub" style="flex-basis:100%">v2.05 同步训练环境第二十八档：间隔、队友增益、寒冷、首领机制都按官方数据和技能表算，不再用照实测凑的系数（和以前比，误差可能变大，以机制为准）。没算：阿戈尔开战吞噬、狙击镜站不站得出 3 格（按一直生效，假设）、玛恩纳给卡西米尔队友的真伤、莎草给技力、深巡攻速、荒芜拉普兰德给叙拉古技力和攻速、独行、组合件自动合成（自己选合成后的装备）、寒檀和极光的寒冷、3 坚守脆弱、6 乌萨斯 / 萨尔贡 / 炎的特效、灼燃爆发伤害、初雪低血脆弱；没查清、先不算：瑕光给受击回复技能回技力、帕拉斯 / 安哲拉 / 斯卡蒂 / 波登可 / 蕾缪安给特定干员的增益（这 28 人里没人吃得到）、警棍认不认沉默麻痹；v2.04 没算：新约能天使给队友的加攻和被队友弹药触发的轰炸、狙击镜「正好 3 格不生效」和打鳍时后排够不着 3 格（网页没有站位，仍按站得出 3 格、一直生效）；v2.03 没算：打鳍挡不住（要整队站位）、队友自己的回技力装备缩短他们的技能周期（网页不知道队友带什么）；照训练环境写法、注明没查清：斥罪连放时「重启后只等冷却」、雪猎打空后装填约 1.65 秒、维娜精锐「首领不由她挡」攻速 +8 是站位假设</span>
+  <span class="sub" style="flex-basis:100%">v2.06 同步训练环境第二十九档：训练环境估分改成「首领出现到打死这一段的平均每秒伤害」（120 秒打不死的照旧看 120 秒）；网页是单人，填了「整队每秒伤害」才知道几秒打死，首领机制和魔王、浊心斯卡蒂的鼓舞才只算到打死，不填按 120 秒；首领出现前的 3.35/3.45 秒不算；训练环境打鳍被挡住前的护盾 ×0.3 按时间走，网页没站位，仍按一直挡住算。此外：间隔、队友增益、寒冷、首领机制都按官方数据和技能表算，不再用照实测凑的系数（和以前比，误差可能变大，以机制为准）。没算：阿戈尔开战吞噬、狙击镜站不站得出 3 格（按一直生效，假设）、玛恩纳给卡西米尔队友的真伤、莎草给技力、深巡攻速、荒芜拉普兰德给叙拉古技力和攻速、独行、组合件自动合成（自己选合成后的装备）、寒檀和极光的寒冷、3 坚守脆弱、6 乌萨斯 / 萨尔贡 / 炎的特效、灼燃爆发伤害、初雪低血脆弱；没查清、先不算：瑕光给受击回复技能回技力、帕拉斯 / 安哲拉 / 斯卡蒂 / 波登可 / 蕾缪安给特定干员的增益（这 28 人里没人吃得到）、警棍认不认沉默麻痹；v2.04 没算：新约能天使给队友的加攻和被队友弹药触发的轰炸、狙击镜「正好 3 格不生效」和打鳍时后排够不着 3 格（网页没有站位，仍按站得出 3 格、一直生效）；v2.03 没算：打鳍挡不住（要整队站位）、队友自己的回技力装备缩短他们的技能周期（网页不知道队友带什么）；照训练环境写法、注明没查清：斥罪连放时「重启后只等冷却」、雪猎打空后装填约 1.65 秒、维娜精锐「首领不由她挡」攻速 +8 是站位假设</span>
 </div>
 
 <nav class="tabs" id="tabs"></nav>
@@ -1134,8 +1134,11 @@ function derive(op) {
   const mw = +byId('t-mw').value, zx = +byId('t-zx').value;
   let flat = 0;
   const j5g = byId('j5').checked;
-  if (mw) flat += (Number(byId('t-mwatk').value) || 0) * ncEnc('魔王', mw === 2, j5g);   // v2.00 魔王 2 技能：她的面板 × 80%/65% × 技能开着的时间（技力 35、初始 10/5、持续 35 秒）；主力都在范围内（用户定）
-  if (zx) flat += (Number(byId('t-zxatk').value) || 0) * ncEnc('浊心斯卡蒂', zx === 2, j5g);   // v2.00 浊心斯卡蒂 2 技能：面板 × 45%/30%，第一次攒满后持续到结束；假设站在她范围里
+  {   // v2.00 魔王 2 技能（面板 × 80%/65%，技力 35、初始 10/5、持续 35 秒，主力都在范围内，用户定）、浊心斯卡蒂 2 技能（面板 × 45%/30%，第一次攒满后到结束，假设站在她范围里）
+    // v2.06（第二十九档）：只数首领出现到打死（没填整队每秒伤害就到 120 秒）这一段里开着的时间；两人都带时各时刻取加得多的那个
+    const src = []; if (mw) src.push([Number(byId('t-mwatk').value) || 0, ncEncSp('魔王', mw === 2, j5g)]); if (zx) src.push([Number(byId('t-zxatk').value) || 0, ncEncSp('浊心斯卡蒂', zx === 2, j5g)]);
+    if (src.length) flat += encFlat(src, bossOpen(), killEnd());
+  }
   if (flat > 0 && _b0 > 0) atkBonus += flat / _b0;    // 固定攻击 ÷ 基础攻击 = 和盟约同括号的攻击力%
   if (chk('t-yx')) aspd += 5 + (GLOVE_MELEE.includes(op.name) ? 5 * 0.281 : 0);   // v2.00 引星棘刺：全员 +5；站在连续 6 格直线道路上再 +5，近战按 10 张图能放人的地面格子里道路占 28.1% 算（不能放人的地面算不算道路没查清）、远程站高台没有
   { const m3 = +((byId('t-m3') || {}).value || 0);       // v2.00 Mon3tr：重构体周围 8 格攻击 +20%（假设你在里面）；治疗后攻速 +22 持续 10 秒，一次治疗 3 人（假设你是其中之一、有伤可治），3 技能期间不治疗、之后还留 10 秒
@@ -1224,10 +1227,22 @@ function ncHits(name, el, j5, S) {   // 每秒伤害段数（建表程序数出�
   const h = NCD.hits[name]; if (!h) return null; const y = h[el ? 1 : 0][j5 && el ? 1 : 0], g = NCD.SG;
   if (S <= g[0]) return y[0]; if (S >= g[g.length - 1]) return y[y.length - 1]; let i = 0; while (S > g[i + 1]) i++; return y[i] + (y[i + 1] - y[i]) * (S - g[i]) / (g[i + 1] - g[i]);
 }
-function ncEnc(n, el, j5) {   // 鼓舞的「比例 × 120 秒里开着的时间」（官方技能表；5 绝技只给精锐）
+function ncEncSp(n, el, j5) {   // v2.06：鼓舞的 [比例, 开着的时间段]（官方技能表；5 绝技只给精锐；时间从开战算）
   const E = { '浊心斯卡蒂': [[0.30, 0.45], [66, 64], [0, 0], null], '魔王': [[0.65, 0.80], [35, 35], [5, 10], 35] }[n], e = el ? 1 : 0;
   const sp = el && j5 ? Math.ceil(E[1][e] * 0.7 - 1e-9) : E[1][e], t0 = Math.max(0, sp - E[2][e]);
-  return E[0][e] * (E[3] === null ? Math.max(0, NC_TM - t0) / NC_TM : ncCover([[1, ncSpans(t0, sp + E[3], E[3])]]));
+  return [E[0][e], E[3] === null ? [[t0, NC_TM]] : ncSpans(t0, sp + E[3], E[3])];
+}
+function encFlat(src, a, b) {   // v2.06（第二十九档第 125、126 条）：[[面板, [比例, 时间段]]] 在 a–b 秒里的平均固定加攻；同时开着的取加得最多的那个（官方 ba.inspire 同类取最高），不相加
+  if (!(b > a)) return 0; const dt = 0.05; let s = 0, n = 0;
+  for (let t = a + dt / 2; t < b; t += dt, n++) { let m = 0; for (const [atk, [p, sp]] of src) if (sp.some(([x, y]) => x <= t && t < y)) m = Math.max(m, atk * p); s += m; }
+  return n ? s / n : 0;
+}
+const BOSS_OPEN = { '胄': 3.45, '管': 3.45, '铳': 3.35, '械': 3.35, '茧': 3.35, '鳍': 3.35 };   // v2.06（第 122 条）：首领开战后几秒才出现（本地战斗模拟读到第 67/69 帧；由哪个官方字段决定没查清），出现前打不到、也不算进时间
+function bossOpen() { return bmR15() ? (BOSS_OPEN[bmKey()] || 0) : 0; }
+function killEnd() {   // v2.06（第 121、123 条）：填了整队每秒伤害时首领几秒被打死（从开战算，最多 120）；首领机制开着时算上械减半、血线减伤
+  const D = teamDPS(), k = bmKey(); if (!(D > 0) || !BOSS_HP6[k] || !bmR15()) return NC_TM;
+  const s = bmOn() ? bmSpec(k) : { sp: [], tg: [] }, d = D * (k === '铳' ? 0.2 : 1);
+  bmSim(BOSS_HP6[k], s.sp, s.tg, (z, q) => d * (z === 'half' ? 0.5 : 1) * q, bossOpen()); return bmSim.end;
 }
 /* ===== 单干员结算（update 与对比页共用，避免两套数字） ===== */
 function ntlCover(nt, us) {                       // v1.95 怒潮凛冬技能在 120 秒里开着的比例（官方技能表 + 120 秒时间轴，不算迅捷）
@@ -1341,8 +1356,8 @@ function bmSpec(k) {   // 时间段 [开始, 结束, 状态]，血线 [掉了几
     '胄': { sp: [], tg: [[0.8, 0.5, 1e9]] },   // 低于 20% 血物理法术减半
     '管': { sp: [], tg: [[0.5, 0.9, 1e9]] } }[k] || { sp: [], tg: [] };   // 低于 50% 血 10% 闪避物理法术
 }
-function bmSim(H, sp, tg, rate) {   // 从开打走到首领打死（H = null 不看血量），最多 120 秒；返回 [[状态, 倍率, 时间比例]]
-  const cuts = [...new Set(sp.flatMap(([a, b]) => [a, b]).concat([120]))].sort((x, y) => x - y); let t = 0, done = 0, q = 1, end = 1e18, i = 0; const out = new Map();
+function bmSim(H, sp, tg, rate, t0) {   // 从首领出现（t0 秒，v2.06）走到打死（H = null 不看血量），最多到开战 120 秒；返回 [[状态, 倍率, 时间比例]]，bmSim.end = 停在几秒
+  const cuts = [...new Set(sp.flatMap(([a, b]) => [a, b]).concat([120]))].sort((x, y) => x - y); let t = t0 || 0, done = 0, q = 1, end = 1e18, i = 0; const out = new Map();
   while (t < 120 - 1e-9 && (H === null || done < H - 1e-6)) {
     const z = (sp.find(([a, b]) => a <= t + 1e-9 && t + 1e-9 < b) || [0, 0, ''])[2], r = rate(z, q);
     let dt = Math.min(cuts.find(c => c > t + 1e-9), end) - t;
@@ -1351,7 +1366,8 @@ function bmSim(H, sp, tg, rate) {   // 从开打走到首领打死（H = null �
     if (H !== null && i < tg.length && done >= tg[i][0] * H - 1e-6) { if (!(end < 1e17)) { q = tg[i][1]; end = t + tg[i][2]; } i++; }
     else if (t >= end - 1e-9) { q = 1; end = 1e18; }
   }
-  return [...out].map(([k, x]) => { const [z, q] = k.split('|'); return [z, +q, x / t]; });
+  bmSim.end = t; const T = t - (t0 || 0);
+  return [...out].map(([k, x]) => { const [z, q] = k.split('|'); return [z, +q, x / T]; });
 }
 function teamDPS() { return Math.max(0, Number((byId('t-team') || {}).value) || 0); }
 function belG() {   // 贝洛内天赋：首领已掉血越多伤害越高，掉到 80% 时最高；120 秒里平均 = 最高 × g。首领掉几成按整队每秒伤害、当前首领血量和首领机制算；没填整队伤害按打空（g = 0.6）
@@ -1372,7 +1388,7 @@ function bmText(c, note) {   // v2.01：首领机制让数字变了多少、哪�
   if (+byId('boss').value < 0) return '首领机制没算：改过防御或法抗，首领变成了「自定义」；在 Boss 预设里选回首领才算';
   if (c.bmX == null) return '';
   const k = bmKey(), sp = bmSpec(k).sp.length ? { '械': '减半、两械之间攻速 −100', '茧': '酸雨攻速 −50' }[k] : '';
-  const why = [sp, c.bmHP ? '血线按单人血量 ' + Math.round(c.bmHP / 1e4) + ' 万、整队每秒伤害 ' + teamDPS().toLocaleString() : ''].filter(x => x).join('；');
+  const why = [sp, c.bmHP ? '按单人血量 ' + Math.round(c.bmHP / 1e4) + ' 万、整队每秒伤害 ' + teamDPS().toLocaleString() + (c.bmT < 120 - 1e-6 ? ' 约 ' + Math.round(c.bmT) + ' 秒打死，只算到打死' : ' 打不死，看到 120 秒') : ''].filter(x => x).join('；');
   return '首领机制（' + k + '）：×' + c.bmX.toFixed(2) + (why ? '（' + why + '）' : '') + '，关掉是 ' + Math.round(c.bm0).toLocaleString() + (note ? '。' + note : '');
 }
 function bmOn() { return !!(byId('t-bossm') && byId('t-bossm').checked); }
@@ -1388,9 +1404,10 @@ function calcB(op, base) {   // base = 不算首领机制的结果；返回乘�
   const q5 = k === '胄' && CAP ? re(on => _capMechPM = on ? 0.5 : 1) / v0 : 1, qf = q => q < 1 ? q5 : 1;   // 胄残血减半那段同样按减半后判上限
   let tg = s.tg; if (tg.length && !bmR15()) { tg = []; calcB.note = '第 14 轮首领血量没核：跟着血量走的机制没算'; } else if (tg.length && !(D > 0)) { tg = []; calcB.note = '没填整队每秒伤害：跟着血量走的机制（' + ({ '茧': '掉到 75%/50%/25% 血闪避', '胄': '低于 20% 血减半', '管': '低于 50% 血闪避' }[k] || '') + '）没算'; }
   const rate = (z, q) => (D > 0 ? D : 1) * st[z] * qf(q) * (tr + (1 - tr - ar) * q + ar * q * q);   // 假设整队的伤害构成和你一样
-  const w = bmSim(tg.length ? BM_HP[k] : null, s.sp, tg, rate);
+  const H = D > 0 && bmR15() ? BM_HP[k] : null;   // v2.06（第 121、123 条）：填了整队每秒伤害时械也只算到打死为止（以前只有血线机制看血量）
+  const w = bmSim(H, s.sp, tg, rate, bossOpen());
   const X = w.reduce((a, [z, q, f]) => a + f * st[z] * qf(q) * (tr + (1 - tr - ar) * q + ar * q * q), 0);
-  cycleOf.last = keep.last; return Object.assign(base, { cyc: v0 * X, bmX: X, bm0: v0, bmHP: tg.length ? BM_HP[k] : 0 });
+  cycleOf.last = keep.last; return Object.assign(base, { cyc: v0 * X, bmX: X, bm0: v0, bmHP: H || 0, bmT: H ? bmSim.end : 0 });
 }
 function calcMix(op) {   // v2.00 队友圣聆初雪 2 技能：开着（普通 23.3%、精锐 30% 的时间）和没开两种各算一遍
   const cx = +((byId('t-cx') || {}).value || 0); if (!cx || op.id === 'sn') return calcInner(op);
