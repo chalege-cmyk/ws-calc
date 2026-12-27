@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卫戍协议 DPS 计算器 v2.09</title>
+<title>卫戍协议 DPS 计算器 v2.10</title>
 <style>
 :root { color-scheme: dark; font: 14px/1.55 system-ui, sans-serif; background: #10151d; color: #e4eaf3; }
 * { box-sizing: border-box; }
@@ -64,8 +64,8 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
 </style>
 
 <header>
-  <small>ARKNIGHTS / 卫戍协议 · v2.09</small>
-  <h1>卫戍协议 DPS 计算器 <span class="ver">v2.09</span></h1>
+  <small>ARKNIGHTS / 卫戍协议 · v2.10</small>
+  <h1>卫戍协议 DPS 计算器 <span class="ver">v2.10</span></h1>
   <div class="sub">29 名干员 · 全盟约 · 对比页 · 单文件离线可用 · <b style="color:#77dcc6">Boss 预设是 4 人终极难度</b>；默认第 15 轮 · 械（防御 600、法抗 30），设置会记在本机浏览器里 · 不是官方工具，数字是按公式和本地战斗模拟估的，不等于实战</div>
 </header>
 
@@ -85,7 +85,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label>Boss 预设 <select id="boss" style="min-width:190px"></select><span class="sub" style="margin-left:4px">4 人终极难度（生命×4）</span></label>
 </div>
 <div class="glob" id="team-glob">
-  <b style="color:#77dcc6">队友与首领（v2.09）</b>
+  <b style="color:#77dcc6">队友与首领（v2.10）</b>
   <label class="toggle" title="首领单次受到的伤害 ≥ 300,000 时这一段作废；主伤害作废时这一下的奥术、骨刀等附加也不触发（本地战斗模拟）"><input type="checkbox" id="cap30" checked> 首领单段 30 万上限</label>
   <label class="toggle" title="六个首领自己的机制（官方敌人数据，同训练环境第二十五档）：首领开战后 3.35 秒（胄、管 3.45 秒）才出现，从出现算起；械 0–28（从出现算是 24.65 秒）、77–97 秒全部伤害减半，28–75、97–120 秒两械之间攻速 −100（面板最低 20）；茧 28–53、83–108 秒酸雨攻速 −50，掉到 75%/50%/25% 血各 15 秒 80% 闪避物理法术；胄低于 20% 血物理法术减半；管低于 50% 血 10% 闪避。闪避掉主伤害时奥术附伤不触发。跟着血量走的几条要填右边的整队每秒伤害"><input type="checkbox" id="t-bossm" checked> 首领机制</label>
   <label title="整队每秒伤害（单人局的首领血量；四人局把四人合计 ÷ 4）：用来推首领什么时候掉过血线（茧、胄、管）、几秒打死（首领机制、魔王和浊心的鼓舞只算到打死为止，同训练环境第二十九档）和贝洛内天赋的平均增伤。不填 = 这几条没算、贝洛内按首领被打空算；假设整队的伤害构成（真伤、奥术占比）和当前干员一样">整队每秒伤害 <input type="number" id="t-team" value="" min="0" max="99999999" placeholder="不填" style="width:90px"> <span class="sub">四人局填合计 ÷ 4</span></label>
@@ -113,7 +113,7 @@ canvas { width: 100%; height: 300px; display: block; background: #101722; border
   <label title="队友身上的不融冰件数（进阶算 2 件，两件普通合一件进阶）：每段伤害 12%/20% 给 1.5 秒寒冷；持有人每秒几段由你填（没有站位和队友数据，这里不估）">队友不融冰 <input type="number" id="t-ice" value="0" min="0" max="20" style="width:46px"> 件，持有人每秒 <input type="number" id="t-icehit" value="1" min="0" max="30" step="0.1" style="width:50px"> 段</label>
   <label title="耶拉 2 技能：自己和 2 个浮游单元每段 15%（普通）/20%（精锐）给 2.5 秒寒冷，只在技能期，按她的技能表在 120 秒里数；她的攻速按 +0">耶拉 <select id="t-yela"><option value="0">不带</option><option value="1">普通</option><option value="2">精锐</option></select></label>
   <label title="铳、鳍体型小。铳有小车时物理法术 ×0.2（真实伤害不减）。够得着的时间按官方攻击范围、首领走法算：近战按你站在首领面前最好的那一格，远程一直够得着（假设）；鳍：训练环境第二十六档起按整队站位逐步推算鳍会不会被挡住、谁够得着（挡不住时护盾 ×0.3），网页不知道整队怎么站，仍按开战后一直被挡住算（被挡住之前护盾还在，远程多吃约 2.9 秒 ×0.3），是上限，会偏高（训练环境整体约 −4%）。铳有小车时 30 万上限按 ×0.2 之后判。只在选铳、鳍时生效">铳、鳍 <select id="t-small"><option value="5">按官方范围和走法算</option><option value="0">不折算</option></select></label>
-  <span class="sub" style="flex-basis:100%">v2.09 同步训练环境第三十档：法抗按官方次序，先减 3 奥术和固定无视，再乘 3 精准 0.7 和艾雅法拉 2 技能 0.8；3 奥术开着、你没带奥术时按「全队奥术层数」减法抗。训练环境把每人第一次开技能排在首领出现以后（打死得快的阵容吃不到晚开的技能）；网页单人按 120 秒平均，填了整队每秒伤害时也没算首轮技能来得晚。v2.07：鼓舞和首领机制用同一个打死时间；蕾缪安补天赋加攻、弹药 +1，3 技能单 Boss 只挨 1 下（默认改 2 技能），3 技能期间按官方停止攻击（建表程序没停，不带奥术差 1%–6%）。v2.08：蕾缪安的奥术附加也乘「被通缉」1.18（同训练环境，官方吃不吃没查清）。v2.06 同步训练环境第二十九档：训练环境估分改成「首领出现到打死这一段的平均每秒伤害」（120 秒打不死的照旧看 120 秒）；网页是单人，填了「整队每秒伤害」才知道几秒打死，首领机制和魔王、浊心斯卡蒂的鼓舞才只算到打死，不填按 120 秒；首领出现前的 3.35/3.45 秒不算；训练环境打鳍被挡住前的护盾 ×0.3 按时间走，网页没站位，仍按一直挡住算。此外：间隔、队友增益、寒冷、首领机制都按官方数据和技能表算，不再用照实测凑的系数（和以前比，误差可能变大，以机制为准）。没算：阿戈尔开战吞噬、狙击镜站不站得出 3 格（按一直生效，假设）、玛恩纳给卡西米尔队友的真伤、莎草给技力、深巡攻速、荒芜拉普兰德给叙拉古技力和攻速、独行、组合件自动合成（自己选合成后的装备）、寒檀和极光的寒冷、3 坚守脆弱、6 乌萨斯 / 萨尔贡 / 炎的特效、灼燃爆发伤害、初雪低血脆弱；没查清、先不算：瑕光给受击回复技能回技力、帕拉斯 / 安哲拉 / 斯卡蒂 / 波登可 / 蕾缪安给特定干员的增益（这 28 人里没人吃得到）、警棍认不认沉默麻痹；v2.04 没算：新约能天使给队友的加攻和被队友弹药触发的轰炸、狙击镜「正好 3 格不生效」和打鳍时后排够不着 3 格（网页没有站位，仍按站得出 3 格、一直生效）；v2.03 没算：打鳍挡不住（要整队站位）、队友自己的回技力装备缩短他们的技能周期（网页不知道队友带什么）；照训练环境写法、注明没查清：斥罪连放时「重启后只等冷却」、雪猎打空后装填约 1.65 秒、维娜精锐「首领不由她挡」攻速 +8 是站位假设</span>
+  <span class="sub" style="flex-basis:100%">v2.10 同步训练环境第三十一档：动能加速器、动能轰击弩从首领出现起每次出手攻速 +2，60 次叠满 +120（以前一开场就按满层）。训练环境把多功能补剂、炎国短刀、灼燃爆发、瓶装烈性反应也按生效时刻排到打死为止；网页这几样仍按 120 秒平均，没算。v2.09 同步训练环境第三十档：法抗按官方次序，先减 3 奥术和固定无视，再乘 3 精准 0.7 和艾雅法拉 2 技能 0.8；3 奥术开着、你没带奥术时按「全队奥术层数」减法抗。训练环境把每人第一次开技能排在首领出现以后（打死得快的阵容吃不到晚开的技能）；网页单人按 120 秒平均，填了整队每秒伤害时也没算首轮技能来得晚。v2.07：鼓舞和首领机制用同一个打死时间；蕾缪安补天赋加攻、弹药 +1，3 技能单 Boss 只挨 1 下（默认改 2 技能），3 技能期间按官方停止攻击（建表程序没停，不带奥术差 1%–6%）。v2.08：蕾缪安的奥术附加也乘「被通缉」1.18（同训练环境，官方吃不吃没查清）。v2.06 同步训练环境第二十九档：训练环境估分改成「首领出现到打死这一段的平均每秒伤害」（120 秒打不死的照旧看 120 秒）；网页是单人，填了「整队每秒伤害」才知道几秒打死，首领机制和魔王、浊心斯卡蒂的鼓舞才只算到打死，不填按 120 秒；首领出现前的 3.35/3.45 秒不算；训练环境打鳍被挡住前的护盾 ×0.3 按时间走，网页没站位，仍按一直挡住算。此外：间隔、队友增益、寒冷、首领机制都按官方数据和技能表算，不再用照实测凑的系数（和以前比，误差可能变大，以机制为准）。没算：阿戈尔开战吞噬、狙击镜站不站得出 3 格（按一直生效，假设）、玛恩纳给卡西米尔队友的真伤、莎草给技力、深巡攻速、荒芜拉普兰德给叙拉古技力和攻速、独行、组合件自动合成（自己选合成后的装备）、寒檀和极光的寒冷、3 坚守脆弱、6 乌萨斯 / 萨尔贡 / 炎的特效、灼燃爆发伤害、初雪低血脆弱；没查清、先不算：瑕光给受击回复技能回技力、帕拉斯 / 安哲拉 / 斯卡蒂 / 波登可 / 蕾缪安给特定干员的增益（这 28 人里没人吃得到）、警棍认不认沉默麻痹；v2.04 没算：新约能天使给队友的加攻和被队友弹药触发的轰炸、狙击镜「正好 3 格不生效」和打鳍时后排够不着 3 格（网页没有站位，仍按站得出 3 格、一直生效）；v2.03 没算：打鳍挡不住（要整队站位）、队友自己的回技力装备缩短他们的技能周期（网页不知道队友带什么）；照训练环境写法、注明没查清：斥罪连放时「重启后只等冷却」、雪猎打空后装填约 1.65 秒、维娜精锐「首领不由她挡」攻速 +8 是站位假设</span>
 </div>
 
 <nav class="tabs" id="tabs"></nav>
@@ -1082,7 +1082,7 @@ function refreshAll() { OPS.forEach(update); renderCompare(); }
 /* ===== 计算 ===== */
 function derive(op) {
   _capBase = (+((byId('t-small') || {}).value || 0) && bossName().includes('铳')) ? 0.2 : 1;   // v2.03（第 99 条）：铳有小车时物理法术 ×0.2，30 万上限按 ×0.2 之后判
-  derive.weak = false; derive.watch = 0; derive.riot = 0; derive.ration = 0; derive.eqProc = null; derive.eqBone = null; derive.eqBurn = 0; derive.eqDagger = 0; derive.eqTrue = 0; _ign = 0;
+  derive.weak = false; derive.kin = 0; derive.watch = 0; derive.riot = 0; derive.ration = 0; derive.eqProc = null; derive.eqBone = null; derive.eqBurn = 0; derive.eqDagger = 0; derive.eqTrue = 0; _ign = 0;
   const st = state[op.id];
   let atkBonus = 0, dmgMult = 1, aspd = 0, skAtk = 0, skAspd = 0;   // v1.94：skAtk / skAspd = 只在技能期有的攻击、攻速（突袭的加攻；汲取者之镰技能期翻倍那份）
   const EQK = ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'];
@@ -1124,7 +1124,7 @@ function derive(op) {
     if (e.ign) _ign = Math.max(_ign, e.ign);
     if (e.burn) derive.eqBurn = Math.max(derive.eqBurn, e.burn);
     if (e.skDouble) { atkBonus += e.atk || 0; skAtk += e.atk || 0; aspd += e.aspd || 0; skAspd += e.aspd || 0; }   // v1.94 汲取者之镰：技能期间加攻、攻速翻倍
-    if (e.stack) aspd += e.stack.per * e.stack.max;   // 攻速叠层（按满层计）
+    if (e.stack) { aspd += e.stack.per * e.stack.max; derive.kin++; }   // 攻速叠层：先按满层算，v2.10 在 calcCore 末尾按出手次数扣没叠满那段
     if (e.roll) dmgMult *= 1 + e.roll.p * (e.roll.mult - 1);  // 概率增伤 → 期望值
     if (e.far) dmgMult *= 1 + e.far.mult;   // 距离增伤：勾选即视为满足距离要求
     if (e.bone) { derive.eqBone = { times: (derive.eqBone ? derive.eqBone.times : 0) + e.bone.times, mult: e.bone.mult }; }   // 两把骨刺刀各自触发、相加（本地战斗模拟：2 把普通 = 1 把进阶）
@@ -1423,9 +1423,9 @@ function calcMix(op) {   // v2.00 队友圣聆初雪 2 技能：开着（普通 
   const p = cx === 2 ? 0.30 : 0.233; _cxOn = cx; const a = calcInner(op); _cxOn = 0; const b = calcInner(op);
   b.cyc = p * a.cyc + (1 - p) * b.cyc; return b;
 }
-function calc(op) {   // v2.07：填了整队每秒伤害又带魔王、浊心时，鼓舞用的打死时间取首领机制那边算出的（含械、茧减速），重复到不变
+function calc(op) {   // v2.07：填了整队每秒伤害又带魔王、浊心（v2.10 或动能加速器）时，鼓舞用的打死时间取首领机制那边算出的（含械、茧减速），重复到不变
   calcB.note = ''; let r = calcB(op, calcMix(op));
-  if (r.bmT && (+byId('t-mw').value || +byId('t-zx').value)) {
+  if (r.bmT && (+byId('t-mw').value || +byId('t-zx').value || (r.r && r.r.kinR != null))) {   // v2.10：动能加速器的叠层也算到同一个打死时间
     for (let i = 0; i < 6; i++) { const T = r.bmT; _killT = T; calcB.note = ''; r = calcB(op, calcMix(op)); if (!r.bmT || Math.abs(r.bmT - T) < 0.05) break; }
     _killT = null;
   }
@@ -1528,6 +1528,14 @@ function calcCore(op) {
       out.cyc += gain;
       r.burn = { T: T, gain: gain };
     }
+  }
+  const kinB = BASE_IV[op.id] || { xh: 1.6, vn: 1.25, oj: 1.05, hj: 3.0, hx: 1.6 }[op.id];   // 官方 baseAttackTime（BASE_IV 里没有的 5 人）
+  if (derive.kin > 0 && kinB) {   // v2.10（第三十一档第 134 条）：动能加速器 / 动能轰击弩每次攻击攻速 +2、60 次叠满 +120，首领出现后才开始出手；没叠满时伤害 × 出手频率 ÷ 叠满时的（同训练环境；按不算首领减速区的攻速排，减速区另由首领机制乘）
+    const b = kinB, p = derive.kin, S1 = d.aspd - (_aspdAdj || 0), S0 = S1 - 120 * p, f1 = interval20(b, S1, 3), a = bossOpen(), E = killEnd();
+    let tt = a, acc = 0;
+    for (let k = 0; k < 60 && tt < E; k++) { const iv = interval20(b, S0 + 2 * p * k, 3); acc += Math.min(iv, E - tt) * f1 / iv; tt += iv; }
+    acc += Math.max(0, E - tt); const R = E > a ? acc / (E - a) : 1;
+    out.cyc *= R; r.kinR = R;
   }
   return out;
 }
