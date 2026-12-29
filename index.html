@@ -1414,7 +1414,8 @@ function bmText(c, note) {   // v2.01：首领机制让数字变了多少、哪�
   if (c.bmX == null) return '';
   const k = bmKey(), sp = bmSpec(k).sp.length ? { '械': '减半、两械之间攻速 −100', '茧': '酸雨攻速 −50' }[k] : '';
   const why = [sp, c.bmHP ? '按单人血量 ' + Math.round(c.bmHP / 1e4) + ' 万、整队每秒伤害 ' + teamDPS().toLocaleString() + (c.bmT < 120 - 1e-6 ? ' 约 ' + Math.round(c.bmT) + ' 秒打死，只算到打死' : ' 打不死，看到 120 秒') : ''].filter(x => x).join('；');
-  return '首领机制（' + k + '）：×' + c.bmX.toFixed(2) + (why ? '（' + why + '）' : '') + '，关掉是 ' + Math.round(c.bm0).toLocaleString() + (note ? '。' + note : '');
+  const pz = c.r && c.r.palsy ? '。电流锤麻痹约占 ' + Math.round(c.r.palsy * 100) + '% 时间（只算你自己挂的层）' : '';   // v2.16
+  return '首领机制（' + k + '）：×' + c.bmX.toFixed(2) + (why ? '（' + why + '）' : '') + '，关掉是 ' + Math.round(c.bm0).toLocaleString() + pz + (note ? '。' + note : '');
 }
 function bmOn() { return !!(byId('t-bossm') && byId('t-bossm').checked); }
 function calcB(op, base) {   // base = 不算首领机制的结果；返回乘上机制后的
@@ -1553,6 +1554,7 @@ function calcCore(op) {
     // v2.10（第三十一档第 134 条）：动能加速器 / 动能轰击弩每次攻击攻速 +2、60 次叠满 +120，首领出现后才开始出手。
     // v2.11：不再把整份伤害乘出手频率之比（不随攻速涨的伤害会被多扣）；按叠层过程每 6 层一段、用这段中间的层数整套重算，按停留时间加权，叠满以后用满层的。
     // 停留时间按不算首领减速区的攻速排（同训练环境），减速区里的伤害由首领机制按当时的层数重算
+    const sv = [_palSkip, _eqtSkip]; _palSkip = true; _eqtSkip = true;   // v2.16 复查：叠层每段重算时先不做麻痹和装备真伤修正，叠层算完再做一次（以前重复算）
     const b = kinB, p = derive.kin, S1 = d.aspd - (_aspdAdj || 0), S0 = S1 - 120 * p, a = bossOpen(), E = killEnd(), full = out.cyc;
     let tt = a, acc = 0, k = 0;
     while (k < 60 && tt < E) {
@@ -1563,6 +1565,7 @@ function calcCore(op) {
     }
     acc += Math.max(0, E - tt) * full; const R = E > a ? acc / (E - a) / (full || 1) : 1;
     _kinSkip = true; calcCore(op); _kinSkip = false; out.cyc = full * R; r.kinR = R;   // 再算一遍满层（不再重算叠层），让全局状态对应满层
+    [_palSkip, _eqtSkip] = sv;
   }
   if (derive.palsy && !_palSkip && /胄|管/.test(bmKey())) {   // v2.16（第 157 条）：有层那段无视 30% 防御和法抗，整套重算按有层的时间占比加权；只算你自己挂的层
     const cov = palsyCov(derive.myHits || 0, bmKey() === '胄' ? 4.0 : 15.0), full = out.cyc;
