@@ -400,8 +400,10 @@ const OPS = [
       const brk = (on && s._ver) ? 1.10 : 1, ni = interval20(1.6, d.aspd, 3); _dsX = brk;   // v2.15：1.10 官方字段没查清，天马之耀先按不吃算
       const burstDPS = on ? (atk * SV(3.80, 4.50) + 7000) / 10 : 0;
       const N = SV(18, 21), ssi = interval20(0.3, d.aspd, 3), segs = on ? 2 : 1;
-      const nHit = applyRes(atk * brk * d.dmgMult) + arcExtra(segs, atk);
-      const sHit = applyRes(skAtk * brk * d.dmgMult) + arcExtra(segs, skAtk) + (on ? skAtk * SV(0.60, 0.70) : 0);
+      const noT = f => { _noTrue = true; const v = f(); _noTrue = false; return v; };   // v2.15：爆条时普攻第二段只带奥术等，天马之耀只算一份
+      const nHit = applyRes(atk * brk * d.dmgMult) + arcExtra(1, atk) + (segs > 1 ? noT(() => arcExtra(segs - 1, atk)) : 0);
+      const s2 = () => { _lastRaw = skAtk * SV(0.60, 0.70) * _dmgM * brk; return arcExtra(segs - 1, skAtk); };   // 技能第二段 60%/70%：天马按这一段的倍率
+      const sHit = applyRes(skAtk * brk * d.dmgMult) + arcExtra(1, skAtk) + (segs > 1 ? s2() : 0) + (on ? skAtk * SV(0.60, 0.70) : 0);
       return { normalDPS: nHit / ni + burstDPS, skillDPS: sHit / ssi + burstDPS, initSP: SV(13, 16), costSP: SV(37, 34), dur: ssi * N, atk, ni, nh: N, dphN: nHit, dphS: sHit };
     },
     formula: ['面板 = 基础 × (1 + 攻击类盟约%)；技能攻击 +70%/+85%（同括号）','弹药 18/21 发，每发间隔 0.3 秒；「一直爆条」勾选后：法抗 −20、天赋爆发 380%/450%+7000 每 10 秒、精锐攻击 +10% 和伤害 ×1.1、技能额外 60%/70% 元素伤害','高攻速下实际出手更慢，原因没查清','奥术：每段独立附加；爆条期间每下 2 段'] },
@@ -468,8 +470,8 @@ const OPS = [
         if (sk2) {
           if (t >= end && end > 0) { end = -1; sp = Math.min(swp, cost); }
           if (end < 0 && sp >= cost) { end = t + 25; if (!n++) t0 = t; }
-          if (end > 0) { ev(atk, SV(1.7, 2.1), SV(0.13, 0.15)); if (inB) D += atk * SV(0.18, 0.20) * m + arcExtra(1, atk); iv = si; } else { ev(atkN, 1, 0); sp += ni * rg; }
-        } else if (sp >= cost - 1e-9) { sp = Math.min(swp, cost); if (!n++) t0 = t; ev(atk, SV(2.3, 2.75), SV(0.15, 0.20)); if (inB) D += atk * SV(1.5, 1.6) * m + arcExtra(1, atk); }
+          if (end > 0) { ev(atk, SV(1.7, 2.1), SV(0.13, 0.15)); if (inB) { _lastRaw = atk * SV(0.18, 0.20) * _dmgM; D += atk * SV(0.18, 0.20) * m + arcExtra(1, atk); }; iv = si; } else { ev(atkN, 1, 0); sp += ni * rg; }
+        } else if (sp >= cost - 1e-9) { sp = Math.min(swp, cost); if (!n++) t0 = t; ev(atk, SV(2.3, 2.75), SV(0.15, 0.20)); if (inB) { _lastRaw = atk * SV(1.5, 1.6) * _dmgM; D += atk * SV(1.5, 1.6) * m + arcExtra(1, atk); }; }
         else { ev(atkN, 1, 0); sp += 1; }
         t += iv;
       }
@@ -556,7 +558,7 @@ const OPS = [
       const drones = (s3 ? 3 : 4) + 1;                          // 头狼：数量 +1（默认计入）
       const bonus = s3 ? SV(0.45, 0.60) : SV(0.60, 0.80);
       const sAtk = atk + (VER['荒芜拉普兰德'] ? VER['荒芜拉普兰德'][s._ver ? 'elite' : 'init'].atk : 392) * bonus;   // 技能加攻与盟约同括号
-      const dphS = (CAP ? drones * capHit(applyRes0(sAtk * cap * d.dmgMult)) : applyRes(sAtk * cap * drones * d.dmgMult)) + arcExtra(drones, sAtk);   // 一次攻击（全部单元）
+      const dphS = (CAP ? drones * capHit(applyRes0(sAtk * cap * d.dmgMult)) : drones * applyRes(sAtk * cap * d.dmgMult)) + arcExtra(drones, sAtk);   // 一次攻击（全部单元）
       let skillDPS = dphS / ni;
       if (s3) skillDPS += applyRes(atk * 1.00 * d.dmgMult);      // S3：单元周围每秒 100% 法伤（不叠加）
       const s6 = 0;   // 6 叙拉古的每秒真伤由外层统一计算，避免重复
@@ -707,7 +709,7 @@ const OPS = [
       const flat = s._ver ? 70 : 0;                 // Y 模组「新合同」：无视 70 点防御（初始无模组）
       const shake = 0.25;                           // 天赋「活着的传奇」：攻击战栗目标无视 25% 防御
       const defNow = () => { let v = Math.max(Number(byId('enemy-def').value) || 0, 0); if (byId('p3').checked) v *= 0.7; return v * (1 - _ign) * _teamDef; };
-      const hit = (dmg, pct) => { if (_physZero) return 0; const df = Math.max(0, defNow() * (1 - pct) - flat); return capHit(Math.max(dmg - df, dmg * 0.05)); };   // v1.97：也判 30 万上限
+      const hit = (dmg, pct) => { _lastRaw = dmg; if (_physZero) return 0; const df = Math.max(0, defNow() * (1 - pct) - flat); return capHit(Math.max(dmg - df, dmg * 0.05)); };   // v1.97：也判 30 万上限
       const ni = interval20(1.3, d.aspd, 3);
       // 普攻：剑豪一次攻击 2 段；天赋每段 10% 概率攻击力提升至 160% 并战栗 5 秒
       // v2.02（第二十五档修订第 92 条，同建表程序 v14）：普攻时首领带战栗 = 最近 5 秒触发过（每次攻击 2 段各 10%），技能放完 5 秒内一定有；铳、鳍免疫战栗
@@ -757,8 +759,8 @@ const OPS = [
       const far = s._x.skfar ? 0.8 : 1;                 // 领主：远程攻击攻击力降至 80%；技能期不降
       const pd = s._x.sknote ? SV(0.30, 0.60) : 0, pr = s._x.sknote ? SV(0.20, 0.30) : 0;   // 音符：初始每个 3%/2%×10 层；精锐 5%/2.5%×12 层
       const defV = () => { let v = Math.max(Number(byId('enemy-def').value) || 0, 0); if (byId('p3').checked) v *= 0.7; return v * (1 - pd) * (1 - _ign) * _teamDef; };
-      const phys = (x) => _physZero ? 0 : capHit(Math.max(x - defV(), x * 0.05));   // v1.97：也判 30 万上限
-      const arts = (x) => { const r = resNow(pr, true);   // v2.09 官方次序（这里原来就不吃艾雅法拉、初雪的乘数，照旧）
+      const phys = (x) => (_lastRaw = x, _physZero) ? 0 : capHit(Math.max(x - defV(), x * 0.05));   // v1.97：也判 30 万上限
+      const arts = (x) => { _lastRaw = x; const r = resNow(pr, true);   // v2.09 官方次序（这里原来就不吃艾雅法拉、初雪的乘数，照旧）
         return capHit(Math.max(x * (1 - r / 100), x * 0.05)); };
       const as = ((s._ver && s._x.sk2) ? 12 : 0) + (s._x.skfear ? 12 : 0);
       const ni = interval20(1.3, d.aspd + as, 3);
@@ -879,7 +881,7 @@ const OPS = [
       const LI = SV(1.60, 1.80);
       const extra = applyRes(atk * LI * d.dmgMult) + arcExtra(1, atk);
       // v1.87（本地战斗模拟逐次记录）：迅捷让她每一下都放技能时是强化版：物理按技能倍率、法术翻倍，攻速顶满时出手间隔 0.275 秒
-      const extraE = Math.max(0, applyRes(atk * 2 * LI * d.dmgMult) + applyDef(atk * LI * d.dmgMult) - applyDef(atk * d.dmgMult) + arcExtra(1, atk));
+      const extraE = Math.max(0, applyRes(atk * 2 * LI * d.dmgMult) + arcExtra(1, atk) + applyDef(atk * LI * d.dmgMult) + arcExtra(1, atk) - dphN);
       return { normalDPS, skillDPS: normalDPS, extra, extraE, niChain: 1.6 * 100 / Math.max(20, Math.min(600, 100 + d.aspd)),   // v2.02（修订第 93 条）：连放时每次放完重启动作，只剩冷却 = 基础间隔 ÷ 攻速（「重启后只等冷却」没查清）
          minCyc: ni, full: true,
         initSP: 0, costSP: SV(5, 4), dur: 0, atk, regen: 1, auto: true, ni, dphN };
